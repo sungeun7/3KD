@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>삼국지 · 천하통일</title>
+  <!-- 구글 폰트는 선택 사항(실패해도 기본 서체로 동작) -->
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=Song+Myung&display=swap" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=Song+Myung&display=swap" /></noscript>
+</head>
+<body>
+  <div id="app">
+    <!-- 타이틀 -->
+    <section id="screen-title" class="screen active">
+      <div class="title-bg"></div>
+      <div class="title-content">
+        <p class="title-era">후한 말 · 군웅할거</p>
+        <h1 class="brand">삼국지</h1>
+        <p class="title-sub">천하통일</p>
+        <p class="title-desc">시대와 군주를 선택하고 대륙을 평정하라</p>
+        <button type="button" class="btn btn-primary" id="btn-start">출정</button>
+        <button type="button" class="btn btn-ghost title-link" id="btn-lore">세계관 이야기</button>
+        <button type="button" class="btn btn-ghost title-link" id="btn-mute" aria-pressed="false">소리 끄기</button>
+      </div>
+    </section>
+
+    <!-- 세계관 / 스토리 -->
+    <section id="screen-story" class="screen">
+      <header class="screen-header">
+        <button type="button" class="btn-back" data-back="title">←</button>
+        <h2>세계관</h2>
+      </header>
+      <div class="story-scroll" id="story-scroll"></div>
+    </section>
+
+    <!-- 세력 서막 -->
+    <section id="screen-prologue" class="screen">
+      <div class="prologue-bg"></div>
+      <div class="prologue-content">
+        <p class="prologue-tag" id="prologue-tag"></p>
+        <h2 id="prologue-title"></h2>
+        <div class="prologue-text" id="prologue-text"></div>
+        <button type="button" class="btn btn-primary" id="btn-prologue-go">천하로</button>
+      </div>
+    </section>
+
+    <!-- 시대 선택 -->
+    <section id="screen-era" class="screen">
+      <header class="screen-header">
+        <button type="button" class="btn-back" data-back="title">←</button>
+        <h2>시대 선택</h2>
+      </header>
+      <div class="faction-list" id="era-list"></div>
+    </section>
+
+    <!-- 세력 선택 -->
+    <section id="screen-faction" class="screen">
+      <header class="screen-header">
+        <button type="button" class="btn-back" data-back="era">←</button>
+        <h2>군주 선택</h2>
+      </header>
+      <p class="hint era-pick-hint" id="faction-era-hint"></p>
+      <div class="faction-list" id="faction-list"></div>
+    </section>
+
+    <!-- 메인 맵 -->
+    <section id="screen-map" class="screen">
+      <header class="game-bar">
+        <div class="bar-left">
+          <span class="faction-badge" id="hud-faction"></span>
+          <span class="turn-label" id="hud-turn">1년 1월</span>
+        </div>
+        <div class="bar-resources">
+          <span title="금"><i class="ico gold"></i><b id="hud-gold">0</b></span>
+          <span title="병량"><i class="ico food"></i><b id="hud-food">0</b></span>
+          <span title="병력"><i class="ico troop"></i><b id="hud-troops">0</b></span>
+          <button type="button" class="btn-mute-hud" id="btn-mute-hud" title="소리" aria-label="소리 설정">♪</button>
+        </div>
+      </header>
+      <div class="map-wrap">
+        <svg id="world-map" viewBox="0 0 360 480" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div class="map-legend" id="map-legend"></div>
+      <nav class="bottom-nav">
+        <button type="button" class="nav-btn" id="btn-generals">장수</button>
+        <button type="button" class="nav-btn" id="btn-diplomacy">인재</button>
+        <button type="button" class="nav-btn" id="btn-items">아이템</button>
+        <button type="button" class="nav-btn nav-primary" id="btn-end-turn">다음 달</button>
+        <button type="button" class="nav-btn" id="btn-story-log">이야기</button>
+      </nav>
+    </section>
+
+    <!-- 성시 상세 -->
+    <section id="screen-city" class="screen">
+      <header class="screen-header">
+        <button type="button" class="btn-back" data-back="map">←</button>
+        <h2 id="city-name">성시</h2>
+        <span class="city-owner" id="city-owner"></span>
+      </header>
+      <div class="city-hero" id="city-hero"></div>
+      <div class="city-exits" id="city-exits" hidden></div>
+      <div class="city-stats" id="city-stats"></div>
+      <div class="city-actions" id="city-actions"></div>
+      <div class="panel" id="city-generals-panel">
+        <h3>주둔 장수</h3>
+        <div class="general-cards" id="city-generals"></div>
+      </div>
+    </section>
+
+    <!-- 장수 목록 -->
+    <section id="screen-generals" class="screen">
+      <header class="screen-header">
+        <button type="button" class="btn-back" data-back="map">←</button>
+        <h2>장수 일람</h2>
+        <button type="button" class="btn btn-sm" id="btn-relations">인연</button>
+        <button type="button" class="btn btn-sm" id="btn-create-general">신규 장수</button>
+      </header>
+      <div class="general-list" id="general-list"></div>
+    </section>
+
+    <!-- 아이템 -->
+    <section id="screen-items" class="screen">
+      <header class="screen-header">
+        <button type="button" class="btn-back" data-back="map">←</button>
+        <h2>아이템</h2>
+        <button type="button" class="btn btn-sm" id="btn-open-report">보고</button>
+      </header>
+      <div class="item-buff" id="item-buff" hidden></div>
+      <div class="item-list" id="item-list"></div>
+      <p class="hint item-hint">성에서 <b>시장</b>으로 구매 · 점령 시 전리품 획득</p>
+    </section>
+
+    <!-- 전투 -->
+    <section id="screen-battle" class="screen">
+      <div class="duel-arena" id="duel-arena" hidden>
+        <div class="duel-fighter" id="duel-atk"></div>
+        <div class="duel-mid">
+          <span class="duel-label">일기토</span>
+          <div class="duel-spark" id="duel-spark"></div>
+        </div>
+        <div class="duel-fighter" id="duel-def"></div>
+      </div>
+      <div class="battle-field" id="battle-field">
+        <div class="battle-units atk" id="battle-units-atk"></div>
+        <div class="battle-clash-zone"><span class="clash-burst" id="clash-burst"></span></div>
+        <div class="battle-units def" id="battle-units-def"></div>
+      </div>
+      <div class="battle-stage">
+        <div class="battle-side attacker" id="battle-atk"></div>
+        <div class="battle-vs">VS</div>
+        <div class="battle-side defender" id="battle-def"></div>
+      </div>
+      <div class="battle-log" id="battle-log"></div>
+      <button type="button" class="btn btn-primary" id="btn-battle-next" hidden>계속</button>
+    </section>
+
+    <!-- 모달 -->
+    <div id="modal" class="modal" hidden>
+      <div class="modal-card">
+        <h3 id="modal-title"></h3>
+        <div id="modal-body"></div>
+        <div class="modal-actions" id="modal-actions"></div>
+      </div>
+    </div>
+
+    <!-- 토스트 -->
+    <div id="toast" class="toast" hidden></div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
