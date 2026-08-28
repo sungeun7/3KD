@@ -8,14 +8,14 @@
 로컬에서 ES 모듈을 쓰므로 **간단한 서버**로 열어주세요.
 
 ```bash
-# Python
-python -m http.server 8080
+# Node (권장) — 8080/5500이 막혀 있으면 8765 사용
+npx --yes serve -l 8765 .
 
-# 또는 Node
-npx serve .
+# 또는 Python
+python -m http.server 8765
 ```
 
-브라우저에서 `http://localhost:8080` 접속  
+브라우저에서 `http://localhost:8765` 접속  
 (스마트폰에서는 같은 Wi-Fi의 PC IP로 접속)
 
 도시 **40**, 장수 **138** · **서기 184년** 시작 · 나이·사망·시대 이벤트 · 일기토

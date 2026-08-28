@@ -20,6 +20,7 @@ import {
   ERAS,
   GOVERNOR,
   resolveFaction,
+  eraRosterIds,
   createInitialState,
 } from './data.js';
 
@@ -451,8 +452,8 @@ export class Game {
       this.placeGeneralInFaction(ruler, fid, capital, 100);
       const joined = [ruler.name];
 
-      const roster = Object.entries(era.generalFaction || {}).filter(([, f]) => f === fid);
-      roster.forEach(([gid]) => {
+      const rosterIds = eraRosterIds(era, fid);
+      rosterIds.forEach((gid) => {
         if (gid === ruler.id) return;
         const g = this.getGeneral(gid);
         if (!g || !g.alive || g.dormant) return;
@@ -1365,6 +1366,7 @@ export class Game {
   /** 팀 스킬 발동 시도 */
   tryTeamSkills(team, trigger, { aspect = null } = {}) {
     const lines = [];
+    const events = [];
     let dmgMult = 1;
     const officers = this.teamOfficerIds(team)
       .map((id) => this.getGeneral(id))
@@ -1381,12 +1383,21 @@ export class Game {
         chance = Math.max(0.08, Math.min(0.72, chance));
         if (Math.random() > chance) continue;
         dmgMult = Math.max(dmgMult, skill.dmgMult);
+        const ev = {
+          skillId: sid,
+          skillName: skill.name,
+          icon: skill.icon,
+          generalId: g.id,
+          generalName: g.name,
+          trigger,
+        };
+        events.push(ev);
         lines.push(
           `【${skill.name}】${g.name}${stats.weaponName ? `(${stats.weaponName})` : ''} — ${skill.name} 발동!`
         );
       }
     }
-    return { dmgMult, lines };
+    return { dmgMult, lines, events };
   }
 
   grantLoot(cityId) {
@@ -3077,6 +3088,7 @@ export class Game {
 
     for (let round = 1; round <= maxRounds; round += 1) {
       const lines = [`${round}턴`];
+      const skillEvents = [];
       let roundDmgAtk = 0;
       let roundDmgDef = 0;
 
@@ -3094,6 +3106,7 @@ export class Game {
         scored.sort((x, y) => y.score - x.score);
         const target = scored[0];
         const skill = this.tryTeamSkills(aTeam, 'attack', { aspect: target.aspect });
+        skill.events?.forEach((e) => skillEvents.push({ ...e, side: 'atk' }));
         const aPow = this.teamPower(aTeam, buffMult) * (0.9 + Math.random() * 0.2);
         const dPow =
           this.teamPower(target.dTeam) * (1 + defense / 260) * (0.9 + Math.random() * 0.2);
@@ -3124,6 +3137,8 @@ export class Game {
         const target = scored[0];
         const skillDef = this.tryTeamSkills(dTeam, 'defend', { aspect: target.aspect });
         const skillAtk = this.tryTeamSkills(dTeam, 'attack', { aspect: target.aspect });
+        skillDef.events?.forEach((e) => skillEvents.push({ ...e, side: 'def' }));
+        skillAtk.events?.forEach((e) => skillEvents.push({ ...e, side: 'def' }));
         const skillMult = Math.max(skillDef.dmgMult, skillAtk.dmgMult);
         const skillLines = [...skillDef.lines, ...skillAtk.lines];
         const dPow =
@@ -3172,11 +3187,29 @@ export class Game {
         const bonus = Math.floor(victim.troops * 0.04);
         victim.troops = Math.max(0, victim.troops - bonus);
         lines.push(`아군 계책! ${victim.name} 추가 타격 ${bonus.toLocaleString()}`);
+        skillEvents.push({
+          skillId: 'scheme',
+          skillName: '계책',
+          icon: '策',
+          generalId: null,
+          generalName: '아군',
+          trigger: 'attack',
+          side: 'atk',
+        });
       } else if (bestDefInt > bestAtkInt + 15 && Math.random() < 0.3 && alive(atk).length) {
         const victim = alive(atk).sort((a, b) => b.troops - a.troops)[0];
         const bonus = Math.floor(victim.troops * 0.035);
         victim.troops = Math.max(0, victim.troops - bonus);
         lines.push(`적 계책! ${victim.name} 추가 손실 ${bonus.toLocaleString()}`);
+        skillEvents.push({
+          skillId: 'scheme',
+          skillName: '계책',
+          icon: '策',
+          generalId: null,
+          generalName: '적',
+          trigger: 'defend',
+          side: 'def',
+        });
       }
 
       const atkNow = atk.reduce((s, t) => s + Math.max(0, t.troops), 0);
@@ -3189,6 +3222,7 @@ export class Game {
         dmgToAtk: roundDmgAtk,
         dmgToDef: roundDmgDef,
         lines,
+        skillEvents,
         atkTeams: atk.map((t) => ({ id: t.id, name: t.name, troops: t.troops, facing: t.facing })),
         defTeams: def.map((t) => ({ id: t.id, name: t.name, troops: t.troops, facing: t.facing })),
       });
@@ -3404,6 +3438,8 @@ export class Game {
       defTeams,
       atkGens: atkGens.map((g) => g.name),
       defGens: defGens.map((g) => g.name),
+      atkGenIds: atkGens.map((g) => g.id),
+      defGenIds: defGens.map((g) => g.id),
     };
   }
 }

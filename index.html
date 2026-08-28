@@ -96,7 +96,10 @@
     <section id="screen-city" class="screen">
       <header class="screen-header">
         <button type="button" class="btn-back" data-back="map">←</button>
-        <h2 id="city-name">성시</h2>
+        <h2 class="city-title">
+          <span id="city-name">성시</span>
+          <button type="button" class="btn-city-next" id="btn-city-next" hidden title="다음 점령 성" aria-label="다음 점령 성">→</button>
+        </h2>
         <span class="city-owner" id="city-owner"></span>
       </header>
       <div class="city-hero" id="city-hero"></div>
@@ -135,17 +138,26 @@
     <!-- 전투 -->
     <section id="screen-battle" class="screen">
       <div class="duel-arena" id="duel-arena" hidden>
-        <div class="duel-fighter" id="duel-atk"></div>
+        <div class="duel-fighter" id="duel-atk-box"></div>
         <div class="duel-mid">
           <span class="duel-label">일기토</span>
           <div class="duel-spark" id="duel-spark"></div>
         </div>
-        <div class="duel-fighter" id="duel-def"></div>
+        <div class="duel-fighter" id="duel-def-box"></div>
       </div>
-      <div class="battle-field" id="battle-field">
-        <div class="battle-units atk" id="battle-units-atk"></div>
-        <div class="battle-clash-zone"><span class="clash-burst" id="clash-burst"></span></div>
-        <div class="battle-units def" id="battle-units-def"></div>
+      <div class="battle-arena battle-field" id="battle-field">
+        <div class="arena-bg"></div>
+        <div class="skill-banner" id="skill-banner" hidden></div>
+        <div class="fighters-row">
+          <div class="fighters atk" id="fighters-atk"></div>
+          <div class="arena-clash"><span class="clash-burst" id="clash-burst"></span></div>
+          <div class="fighters def" id="fighters-def"></div>
+        </div>
+        <div class="arena-fx" id="arena-fx"></div>
+        <div class="army-row">
+          <div class="battle-units atk" id="battle-units-atk"></div>
+          <div class="battle-units def" id="battle-units-def"></div>
+        </div>
       </div>
       <div class="battle-stage">
         <div class="battle-side attacker" id="battle-atk"></div>

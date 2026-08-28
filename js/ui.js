@@ -20,6 +20,23 @@ import {
 } from './data.js';
 import { Game } from './game.js';
 import { SFX } from './audio.js';
+import { portraitHtml, itemIconHtml, generalByName } from './art.js';
+
+function face(g, size = 'md') {
+  if (!g) return '';
+  try {
+    return portraitHtml(g, {
+      size,
+      age: game.state && g.birthYear ? game.getAge(g) : undefined,
+      dead: g.alive === false,
+    });
+  } catch (err) {
+    console.error('portrait fail', g.id, err);
+    return `<div class="portrait ${size} fallback" title="${escapeHtml(g.name || '')}">${escapeHtml(
+      (g.name || '?').slice(0, 1)
+    )}</div>`;
+  }
+}
 
 const game = new Game();
 let pendingBattle = null;
@@ -115,6 +132,7 @@ function showGiftModal(generalId, cityId = null, onDone = null, onCancel = null)
     .map(
       (it) => `<label class="gift-opt">
       <input type="radio" name="gift-choice" value="${it.id}" />
+      ${itemIconHtml(it)}
       <span><b>${escapeHtml(it.name)}</b> ×${it.count}
         <small>충+${it.gift.loyalty} · 관+${it.gift.favor}</small>
       </span>
@@ -124,7 +142,7 @@ function showGiftModal(generalId, cityId = null, onDone = null, onCancel = null)
 
   openModal(
     `${escapeHtml(g.name)}에게 선물`,
-    `<p class="hint">금 또는 보유 아이템으로 선물합니다. 아이템마다 충성·관심 상승량이 다릅니다. (재야는 충성 절반, 적장은 관심↑·충성↓)</p>
+    `<div class="gift-head">${face(g)}<p class="hint">금 또는 보유 아이템으로 선물합니다. 아이템마다 충성·관심 상승량이 다릅니다. (재야는 충성 절반, 적장은 관심↑·충성↓)</p></div>
      <div class="gift-choices">${goldOpt}${itemOpts || '<p class="hint">보유한 선물 아이템 없음 — 시장에서 구입하세요.</p>'}</div>
      <p class="hint">현재 충${g.loyalty ?? 70} · 관${g.favor ?? 30}</p>`,
     [
@@ -283,8 +301,9 @@ function renderFactions() {
     card.className = 'faction-card';
     card.style.setProperty('--f', f.color);
     const cities = (f.startCities || []).map((id) => CITIES[id]?.name).filter(Boolean).join('·');
+    const ruler = generalByName(f.ruler);
     card.innerHTML = `
-      <span class="faction-seal" style="background:${f.color}">${f.name}</span>
+      ${ruler ? face({ ...ruler, faction: fid }, 'lg') : `<span class="faction-seal" style="background:${f.color}">${f.name}</span>`}
       <div>
         <strong>${f.ruler}</strong>
         <em>${f.motto}</em>
@@ -506,6 +525,43 @@ function renderCityExits(cityId, mine) {
   });
 }
 
+/** 점령 성 목록 (북→남, 서→동) */
+function ownedCityIds() {
+  return game.playerCities().sort((a, b) => {
+    const dy = (CITIES[a]?.y || 0) - (CITIES[b]?.y || 0);
+    if (dy) return dy;
+    return (CITIES[a]?.x || 0) - (CITIES[b]?.x || 0);
+  });
+}
+
+function nextOwnedCity(fromId) {
+  const owned = ownedCityIds();
+  if (owned.length < 2) return null;
+  const i = owned.indexOf(fromId);
+  return owned[i < 0 ? 0 : (i + 1) % owned.length];
+}
+
+function toParticle(name) {
+  const ch = name.charCodeAt(name.length - 1);
+  if (ch < 0xac00 || ch > 0xd7a3) return `${name}으로`;
+  const jong = (ch - 0xac00) % 28;
+  return jong ? `${name}으로` : `${name}로`;
+}
+
+function syncCityNextButton(cityId) {
+  const btn = $('#btn-city-next');
+  if (!btn) return;
+  const nextId = nextOwnedCity(cityId);
+  if (!nextId) {
+    btn.hidden = true;
+    return;
+  }
+  const nextName = CITIES[nextId]?.name || '';
+  btn.hidden = false;
+  btn.title = toParticle(nextName);
+  btn.setAttribute('aria-label', `다음 점령 성 ${nextName}`);
+}
+
 /* —— 성시 —— */
 function openCity(cityId) {
   game.state.selectedCity = cityId;
@@ -514,6 +570,7 @@ function openCity(cityId) {
   $('#city-name').textContent = c.name;
   $('#city-owner').textContent = ownerName(c.owner);
   $('#city-owner').style.color = ownerColor(c.owner);
+  syncCityNextButton(cityId);
 
   $('#city-hero').innerHTML = `
     <div class="city-banner" style="--c:${ownerColor(c.owner)}">
@@ -583,10 +640,10 @@ function openCity(cityId) {
     const govBar = document.createElement('div');
     govBar.className = 'governor-bar';
     govBar.innerHTML = gov
-      ? `<p class="governor-line"><b>성주</b> ${escapeHtml(gov.name)} ${genderTag(gov)}
+      ? `<p class="governor-line">${face(gov, 'sm')}<span><b>성주</b> ${escapeHtml(gov.name)} ${genderTag(gov)}
           <small>지${gov.int}·정${gov.pol}·통${gov.lea}
           ${govBonus?.developPct ? ` · 내정/수확/복구 +${govBonus.developPct}%` : ''}
-          ${govBonus?.conscriptPct ? ` · 모병 +${govBonus.conscriptPct}%` : ''}</small></p>`
+          ${govBonus?.conscriptPct ? ` · 모병 +${govBonus.conscriptPct}%` : ''}</small></span></p>`
       : `<p class="governor-line hint">성주 없음 — 지력+정치↑ 내정·수확·복구 / 통솔+정치↑ 모병</p>`;
     const govBtn = document.createElement('button');
     govBtn.type = 'button';
@@ -651,6 +708,8 @@ function openCity(cityId) {
       const recChance = canPersuade ? game.recruitChancePreview(g.id) : 0;
       const rumChance = canPersuade ? game.rumorChancePreview(g.id) : 0;
       card.innerHTML = `
+        ${face(g)}
+        <div class="g-card-main">
         <div class="g-name">${g.name} ${genderTag(g)}${isGov ? ' <span class="gov-tag">성주</span>' : ''} <small>${g.faction === 'free' ? '재야' : ownerName(g.faction)} · ${game.getAge(g)}세 · ${game.activityLabel(g)}</small></div>
         <div class="g-stats">
           <span>통${g.lea}</span><span>무${g.war}</span><span>지${g.int}</span><span>정${g.pol}</span><span>매${g.cha}</span>
@@ -672,6 +731,7 @@ function openCity(cityId) {
                    ${mine ? `<button type="button" class="btn btn-sm" data-set-gov="${g.id}">${isGov ? '성주 해임' : '성주 임명'}</button>` : ''}`
                 : ''
           }
+        </div>
         </div>
       `;
       const rec = card.querySelector('[data-recruit]');
@@ -803,8 +863,11 @@ function showGovernorModal(cityId) {
           );
           const cur = current?.id === g.id;
           return `<button type="button" class="btn btn-block gov-pick ${cur ? 'is-current' : ''}" data-gov="${g.id}">
+            ${face(g, 'sm')}
+            <span class="gov-pick-text">
             <span>${escapeHtml(g.name)} ${genderTag(g)}${cur ? ' · 현 성주' : ''}</span>
             <small>지${g.int}+정${g.pol}=${civil} · 통${g.lea}+정${g.pol}=${recruit} · 내정+${dPct}% · 모병+${cPct}%</small>
+            </span>
           </button>`;
         })
         .join('')
@@ -1322,6 +1385,10 @@ function launchAttack(fromId, toId, troops, generalIds, duelOpts) {
   playBattle(r);
 }
 
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
 function makeUnitIcons(color, count) {
   const n = Math.max(3, Math.min(10, count));
   const glyphs = ['兵', '矛', '騎', '盾'];
@@ -1339,12 +1406,145 @@ function troopsToIcons(left, start) {
   return Math.max(2, Math.min(10, Math.ceil(ratio * 10)));
 }
 
+function fighterKind(g) {
+  if (!g) return 'soldier';
+  if ((g.war || 0) >= 88) return 'warrior';
+  if ((g.int || 0) >= 88) return 'mage';
+  return 'officer';
+}
+
+function renderFighter(g, side, color) {
+  if (!g) {
+    return `<div class="fighter ${side} soldier" data-id="">
+      <div class="fighter-sprite">
+        <div class="fighter-head soldier-head" style="background:${color}">兵</div>
+        <div class="fighter-body soldier" style="--c:${color}"></div>
+      </div>
+      <span class="fighter-name">병사</span>
+    </div>`;
+  }
+  const kind = fighterKind(g);
+  return `<div class="fighter ${side} ${kind}" data-id="${g.id}">
+    <div class="fighter-sprite">
+      ${face(g, 'sm')}
+      <div class="fighter-body ${kind}" style="--c:${color}"></div>
+    </div>
+    <span class="fighter-name">${escapeHtml(g.name)}</span>
+  </div>`;
+}
+
+function generalsFromBattle(result, side) {
+  const ids = [];
+  const teams = side === 'atk' ? result.atkTeams : result.defTeams;
+  (teams || []).forEach((t) => {
+    if (t.commanderId) ids.push(t.commanderId);
+    (t.viceIds || []).forEach((id) => ids.push(id));
+    (t.generalIds || []).forEach((id) => ids.push(id));
+  });
+  const named = side === 'atk' ? result.atkGenIds : result.defGenIds;
+  (named || []).forEach((id) => ids.push(id));
+  const unique = [];
+  ids.forEach((id) => {
+    if (id && !unique.includes(id)) unique.push(id);
+  });
+  const gens = unique.map((id) => game.getGeneral(id)).filter(Boolean);
+  if (gens.length) return gens.slice(0, 3);
+  const names = side === 'atk' ? result.atkGens : result.defGens;
+  return (names || [])
+    .map((n) => game.state.generals.find((g) => g.name === n))
+    .filter(Boolean)
+    .slice(0, 3);
+}
+
+function mountBattleFighters(result, atkColor, defColor) {
+  const atkGens = generalsFromBattle(result, 'atk');
+  const defGens = generalsFromBattle(result, 'def');
+  const atkHtml = (atkGens.length ? atkGens : [null, null]).map((g) => renderFighter(g, 'atk', atkColor));
+  const defHtml = (defGens.length ? defGens : [null, null]).map((g) => renderFighter(g, 'def', defColor));
+  const atkBox = $('#fighters-atk');
+  const defBox = $('#fighters-def');
+  if (atkBox) atkBox.innerHTML = atkHtml.join('');
+  if (defBox) defBox.innerHTML = defHtml.join('');
+}
+
+function pulseFighters(side, cls) {
+  $$(`#fighters-${side} .fighter`).forEach((el) => {
+    el.classList.remove('strike', 'hit', 'cast');
+    void el.offsetWidth;
+    el.classList.add(cls);
+  });
+}
+
+function pulseFighterById(id, cls) {
+  if (!id) return false;
+  const el = document.querySelector(`.fighter[data-id="${id}"]`);
+  if (!el) return false;
+  el.classList.remove('strike', 'hit', 'cast');
+  void el.offsetWidth;
+  el.classList.add(cls);
+  return true;
+}
+
+function showSkillBanner(ev) {
+  const el = $('#skill-banner');
+  if (!el) return;
+  const skill = SKILLS[ev.skillId];
+  el.hidden = false;
+  el.className = `skill-banner show skill-${ev.skillId || 'scheme'}`;
+  el.innerHTML = `<b>${escapeHtml(ev.icon || skill?.icon || '技')}</b>
+    <span>${escapeHtml(ev.skillName || skill?.name || '스킬')}</span>
+    <small>${escapeHtml(ev.generalName || '')}</small>`;
+  clearTimeout(showSkillBanner._t);
+  showSkillBanner._t = setTimeout(() => {
+    el.classList.remove('show');
+    el.hidden = true;
+  }, 900);
+}
+
+function spawnArenaFx(skillId, side) {
+  const layer = $('#arena-fx');
+  if (!layer) return;
+  const node = document.createElement('div');
+  node.className = `fx-burst fx-${skillId || 'scheme'} fx-${side}`;
+  if (skillId === 'arrow_rain') {
+    node.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i>';
+  } else if (skillId === 'fire_attack') {
+    node.innerHTML = '<i></i><i></i><i></i>';
+  } else if (skillId === 'water_strategy') {
+    node.innerHTML = '<i></i><i></i>';
+  }
+  layer.appendChild(node);
+  setTimeout(() => node.remove(), 900);
+}
+
+function floatDmg(side, amount) {
+  if (!amount) return;
+  const row = $('.fighters-row');
+  if (!row) return;
+  const el = document.createElement('span');
+  el.className = `dmg-float dmg-${side}`;
+  el.textContent = `-${amount.toLocaleString()}`;
+  row.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+async function playSkillFx(ev) {
+  showSkillBanner(ev);
+  spawnArenaFx(ev.skillId, ev.side || 'atk');
+  if (!pulseFighterById(ev.generalId, 'cast')) {
+    pulseFighters(ev.side || 'atk', 'cast');
+  }
+  if (typeof SFX.skill === 'function') SFX.skill(ev.skillId);
+  else SFX.battleHit();
+  await sleep(420);
+}
+
 function triggerClash() {
   const field = $('#battle-field');
   if (!field) return;
   field.classList.add('is-fighting', 'is-clash');
   clearTimeout(triggerClash._t);
-  triggerClash._t = setTimeout(() => field.classList.remove('is-clash'), 420);
+  triggerClash._t = setTimeout(() => field.classList.remove('is-clash'), 480);
 }
 
 function playDuelIntro(duel, atkColor, defColor) {
@@ -1352,16 +1552,14 @@ function playDuelIntro(duel, atkColor, defColor) {
     const arena = $('#duel-arena');
     arena.hidden = false;
     arena.classList.remove('is-clash');
-    $('#duel-atk').innerHTML = `
-      <div class="duel-avatar" style="background:${atkColor}">${duel.atkName.slice(0, 1)}</div>
-      <strong>${escapeHtml(duel.atkName)}</strong>
-      <small>도전</small>
-    `;
-    $('#duel-def').innerHTML = `
-      <div class="duel-avatar" style="background:${defColor}">${duel.defName.slice(0, 1)}</div>
-      <strong>${escapeHtml(duel.defName)}</strong>
-      <small>응전</small>
-    `;
+    const atkG = game.getGeneral(duel.atkId);
+    const defG = game.getGeneral(duel.defId);
+    $('#duel-atk-box').innerHTML = atkG
+      ? renderFighter(atkG, 'atk', atkColor)
+      : `<div class="duel-avatar">${duel.atkName.slice(0, 1)}</div><strong>${escapeHtml(duel.atkName)}</strong>`;
+    $('#duel-def-box').innerHTML = defG
+      ? renderFighter(defG, 'def', defColor)
+      : `<div class="duel-avatar">${duel.defName.slice(0, 1)}</div><strong>${escapeHtml(duel.defName)}</strong>`;
     SFX.duelStart();
     let hits = 0;
     const tick = () => {
@@ -1420,8 +1618,16 @@ async function playBattle(result) {
 
   $('#battle-units-atk').innerHTML = makeUnitIcons(atkF.color, 10);
   $('#battle-units-def').innerHTML = makeUnitIcons(defColor, 10);
+  mountBattleFighters(result, atkF.color, defColor);
   $('#battle-field').classList.add('is-fighting');
   $('#battle-field').classList.remove('is-clash');
+  const fxLayer = $('#arena-fx');
+  if (fxLayer) fxLayer.innerHTML = '';
+  const banner = $('#skill-banner');
+  if (banner) {
+    banner.hidden = true;
+    banner.classList.remove('show');
+  }
 
   const logEl = $('#battle-log');
   logEl.innerHTML = '';
@@ -1459,8 +1665,24 @@ async function playBattle(result) {
     for (const turn of turns) {
       triggerClash();
       SFX.battleHit();
+      pulseFighters('atk', 'strike');
+      await sleep(180);
+      const events = turn.skillEvents || [];
+      for (const ev of events.filter((e) => e.side === 'atk')) {
+        await playSkillFx(ev);
+      }
+      pulseFighters('def', 'hit');
+      floatDmg('def', turn.dmgToDef);
+      await sleep(220);
+      pulseFighters('def', 'strike');
+      for (const ev of events.filter((e) => e.side === 'def')) {
+        await playSkillFx(ev);
+      }
+      pulseFighters('atk', 'hit');
+      floatDmg('atk', turn.dmgToAtk);
       for (const line of turn.lines) {
-        appendBattleLine(logEl, line, 'turn');
+        const isSkill = line.includes('발동!') || line.includes('계책');
+        appendBattleLine(logEl, line, isSkill ? 'skill' : 'turn');
       }
       const atkTroop = $('#battle-atk-troop');
       const defTroop = $('#battle-def-troop');
@@ -1468,7 +1690,7 @@ async function playBattle(result) {
       if (defTroop) defTroop.textContent = `병력 ${turn.def.toLocaleString()}`;
       $('#battle-units-atk').innerHTML = makeUnitIcons(atkF.color, troopsToIcons(turn.atk, atkStart));
       $('#battle-units-def').innerHTML = makeUnitIcons(defColor, troopsToIcons(turn.def, defStart));
-      await new Promise((r) => setTimeout(r, 680));
+      await sleep(520);
     }
   }
 
@@ -1507,6 +1729,15 @@ async function playBattle(result) {
     s.textContent = `손실 ${result.defLoss.toLocaleString()}`;
     defSide.appendChild(s);
   }
+
+  $$('#fighters-atk .fighter').forEach((el) => {
+    el.classList.toggle('win', result.winner === 'atk');
+    el.classList.toggle('ko', result.winner !== 'atk');
+  });
+  $$('#fighters-def .fighter').forEach((el) => {
+    el.classList.toggle('win', result.winner === 'def');
+    el.classList.toggle('ko', result.winner !== 'def');
+  });
 
   btn.hidden = false;
   btn.textContent = result.captured ? '점령 확인' : '전장 이탈';
@@ -1559,7 +1790,8 @@ function showDiplomacyModal() {
       const um = game.rumorChancePreview(g.id);
       const inPlayerCity = game.state.cities[g.city]?.owner === game.state.playerFaction;
       return `<div class="diplo-row">
-        <div>
+        ${face(g, 'sm')}
+        <div class="diplo-main">
           <strong>${escapeHtml(g.name)} ${genderTag(g)}</strong>
           <span class="muted">${side} · ${city} · 충${g.loyalty ?? 70} · 관${g.favor ?? 30}</span>
         </div>
@@ -1739,6 +1971,7 @@ function showDispatchRecruitModal(targetId, onBack = null) {
 function renderGenerals() {
   SFX.nav();
   const list = $('#general-list');
+  try {
   const gens = game
     .factionGenerals(game.state.playerFaction)
     .sort((a, b) => b.lea + b.war - (a.lea + a.war));
@@ -1751,7 +1984,7 @@ function renderGenerals() {
         .join('');
       const w = g.weaponId ? ITEMS[g.weaponId] : null;
       const weaponHtml = w
-        ? `<span class="weapon-tag">${escapeHtml(w.name)}</span>
+        ? `<span class="weapon-tag">${itemIconHtml(w)} ${escapeHtml(w.name)}</span>
            <button type="button" class="btn btn-sm btn-unequip" data-unequip="${g.id}">해제</button>`
         : '<span class="muted">무기 없음</span>';
       const rel = game.relationLabel(g);
@@ -1767,7 +2000,8 @@ function renderGenerals() {
           : '';
       return `
     <div class="g-row">
-      <div>
+      ${face(g)}
+      <div class="g-row-main">
         <strong>${escapeHtml(g.name)} ${genderTag(g)}${g.custom ? ' <small class="tag-custom">신규</small>' : ''}${
           g.offspring ? ' <small class="tag-custom">자손</small>' : ''
         }
@@ -1791,6 +2025,12 @@ function renderGenerals() {
     </div>`;
     })
     .join('');
+  } catch (err) {
+    console.error(err);
+    list.innerHTML = `<p class="hint">장수 목록을 그리지 못했습니다. ${escapeHtml(err.message || err)}</p>`;
+    showScreen('generals');
+    return;
+  }
   list.querySelectorAll('[data-unequip]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const r = game.unequipWeapon(btn.dataset.unequip);
@@ -2082,7 +2322,7 @@ function renderItems() {
       .map(
         (it) => `
       <div class="item-card ${it.rare ? 'rare' : ''}">
-        <div class="item-icon">${it.icon || '物'}</div>
+        ${itemIconHtml(it)}
         <div class="item-body">
           <strong>${escapeHtml(it.name)} <small>×${it.count}</small></strong>
           <p>${escapeHtml(it.desc)}</p>
@@ -2110,7 +2350,7 @@ function showShopModal(cityId) {
         .map(
           (it) => `
         <div class="item-card shop ${it.rare ? 'rare' : ''}">
-          <div class="item-icon">${it.icon || '物'}</div>
+          ${itemIconHtml(it)}
           <div class="item-body">
             <strong>${escapeHtml(it.name)}${it.rare ? ' · 희귀' : ''}</strong>
             <p>${escapeHtml(it.desc)}</p>
@@ -2155,7 +2395,7 @@ function showUseItemModal(itemId) {
     gens = gens.filter((g) => item.exclusiveTo.includes(g.id));
   }
 
-  let fields = `<p class="hint">${escapeHtml(item.desc)}</p>`;
+  let fields = `<div class="use-item-head">${itemIconHtml(item)}<p class="hint">${escapeHtml(item.desc)}</p></div>`;
   if (needsCity) {
     fields += `<label class="field">대상 성
       <select id="use-city">${cities
@@ -2318,6 +2558,13 @@ export function initUI() {
   });
   $('#btn-end-turn').addEventListener('click', endTurn);
   $('#btn-battle-next').addEventListener('click', finishBattle);
+  $('#btn-city-next')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const nextId = nextOwnedCity(game.state.selectedCity);
+    if (!nextId) return;
+    SFX.click();
+    openCity(nextId);
+  });
 
   $('#modal').addEventListener('click', (e) => {
     if (e.target.id === 'modal') closeModal();

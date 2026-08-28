@@ -169,6 +169,30 @@ export const SFX = {
     tone({ freq: 180, freqEnd: 90, type: 'sawtooth', duration: 0.09, gain: 0.04 });
   },
 
+  skill(type = 'default') {
+    if (type === 'fire_attack') {
+      noiseBurst({ duration: 0.14, gain: 0.06, filterFreq: 700 });
+      tone({ freq: 240, freqEnd: 160, type: 'sawtooth', duration: 0.18, gain: 0.05 });
+    } else if (type === 'water_strategy') {
+      tone({ freq: 520, freqEnd: 280, type: 'sine', duration: 0.22, gain: 0.05 });
+      tone({ freq: 360, freqEnd: 180, type: 'triangle', duration: 0.2, gain: 0.03, delay: 0.04 });
+    } else if (type === 'arrow_rain') {
+      [880, 720, 640, 540].forEach((f, i) => {
+        tone({ freq: f, freqEnd: f - 200, type: 'square', duration: 0.06, gain: 0.03, delay: i * 0.05 });
+      });
+    } else if (type === 'fierce_charge') {
+      tone({ freq: 140, freqEnd: 420, type: 'sawtooth', duration: 0.16, gain: 0.05 });
+      noiseBurst({ duration: 0.1, gain: 0.05, filterFreq: 1100 });
+    } else if (type === 'ambush') {
+      tone({ freq: 90, type: 'sine', duration: 0.12, gain: 0.05 });
+      noiseBurst({ duration: 0.08, gain: 0.05, delay: 0.08, filterFreq: 500 });
+    } else if (type === 'trap') {
+      tone({ freq: 200, freqEnd: 80, type: 'square', duration: 0.14, gain: 0.045 });
+    } else {
+      tone({ freq: 480, freqEnd: 720, type: 'triangle', duration: 0.14, gain: 0.045 });
+    }
+  },
+
   duelStart() {
     tone({ freq: 220, type: 'sawtooth', duration: 0.12, gain: 0.04 });
     tone({ freq: 330, type: 'triangle', duration: 0.14, gain: 0.045, delay: 0.08 });
