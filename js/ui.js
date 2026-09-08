@@ -17,6 +17,7 @@ import {
   AFFINITY,
   AGE_RULES,
   GOVERNOR,
+  ALLIANCE,
 } from './data.js';
 import { Game } from './game.js';
 import { SFX } from './audio.js';
@@ -142,7 +143,7 @@ function showGiftModal(generalId, cityId = null, onDone = null, onCancel = null)
 
   openModal(
     `${escapeHtml(g.name)}에게 선물`,
-    `<div class="gift-head">${face(g)}<p class="hint">금 또는 보유 아이템으로 선물합니다. 아이템마다 충성·관심 상승량이 다릅니다. (재야는 충성 절반, 적장은 관심↑·충성↓)</p></div>
+    `<div class="gift-head">${face(g)}<p class="hint">금 또는 보유 아이템으로 선물합니다. 아이템마다 충성·관심 상승량이 다릅니다. (재야·포로는 충성 절반, 적장은 관심↑·충성↓)</p></div>
      <div class="gift-choices">${goldOpt}${itemOpts || '<p class="hint">보유한 선물 아이템 없음 — 시장에서 구입하세요.</p>'}</div>
      <p class="hint">현재 충${g.loyalty ?? 70} · 관${g.favor ?? 30}</p>`,
     [
@@ -180,9 +181,33 @@ function ownerColor(owner) {
   return factionView(owner)?.color || '#6b6358';
 }
 
+function livingRulerName(fid) {
+  if (!fid || fid === 'neutral' || fid === 'free') return '';
+  const f = factionView(fid);
+  if (game?.state) {
+    if (fid === game.state.playerFaction) {
+      return game.getRulerGeneral()?.name || game.state.rulerName || f?.ruler || f?.name || '';
+    }
+    const g = game.findFactionRulerGeneral?.(fid);
+    if (g?.name) return g.name;
+  }
+  return f?.ruler || f?.name || '';
+}
+
 function ownerName(owner) {
   if (owner === 'neutral' || !owner) return '중립';
-  return factionView(owner)?.name || owner;
+  if (owner === 'free') return '재야';
+  const f = factionView(owner);
+  const fname = f?.name;
+  if (fname === '위' || fname === '촉' || fname === '오') return fname;
+  return livingRulerName(owner) || fname || owner;
+}
+
+function sideLabel(g) {
+  if (g.faction === 'free' || !FACTIONS[g.faction]) {
+    return g.captive ? '포로' : '재야';
+  }
+  return ownerName(g.faction);
 }
 
 function escapeHtml(str) {
@@ -237,7 +262,10 @@ function showPrologue(factionId) {
     opening: [f.desc, f.motto, '난세에서 천하를 통일하라.'],
   };
   const era = ERAS[selectedEraId] || ERAS[DEFAULT_ERA];
-  $('#prologue-tag').textContent = `${era.name} · ${f.name} · ${f.ruler}`;
+  $('#prologue-tag').textContent =
+    f.name && f.ruler && f.name !== f.ruler
+      ? `${era.name} · ${f.name} · ${f.ruler}`
+      : `${era.name} · ${f.ruler || f.name}`;
   $('#prologue-tag').style.color = f.color;
   $('#prologue-title').textContent = s.title;
   $('#prologue-text').innerHTML =
@@ -303,7 +331,7 @@ function renderFactions() {
     const cities = (f.startCities || []).map((id) => CITIES[id]?.name).filter(Boolean).join('·');
     const ruler = generalByName(f.ruler);
     card.innerHTML = `
-      ${ruler ? face({ ...ruler, faction: fid }, 'lg') : `<span class="faction-seal" style="background:${f.color}">${f.name}</span>`}
+      ${ruler ? face({ ...ruler, faction: fid }, 'lg') : `<span class="faction-seal" style="background:${f.color}">${f.ruler}</span>`}
       <div>
         <strong>${f.ruler}</strong>
         <em>${f.motto}</em>
@@ -403,6 +431,7 @@ function renderMap() {
   Object.values(CITIES).forEach((c) => {
     const cs = s.cities[c.id];
     const isPlayer = cs.owner === s.playerFaction;
+    const isAlly = !isPlayer && cs.owner && game.areAllied(s.playerFaction, cs.owner);
     const status = isPlayer ? game.cityMapStatus(c.id) : 'idle';
     const color =
       status === 'broke'
@@ -410,11 +439,12 @@ function renderMap() {
         : status === 'spent'
           ? '#5c574e'
           : ownerColor(cs.owner);
+    const ringColor = isAlly ? '#e8d49a' : color;
     const r = isPlayer ? 14 : 11;
     const statusClass = status !== 'idle' ? ` is-${status}` : '';
     nodes += `
-      <g class="city-node ${isPlayer ? 'mine' : ''}${statusClass}" data-city="${c.id}">
-        <circle cx="${c.x}" cy="${c.y}" r="${r + 4}" class="city-ring" style="stroke:${color}" />
+      <g class="city-node ${isPlayer ? 'mine' : ''}${isAlly ? ' ally' : ''}${statusClass}" data-city="${c.id}">
+        <circle cx="${c.x}" cy="${c.y}" r="${r + 4}" class="city-ring" style="stroke:${ringColor}" />
         <circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${color}" class="city-dot" />
         <text x="${c.x}" y="${c.y + r + 14}" class="city-label">${c.name}</text>
       </g>
@@ -447,15 +477,21 @@ function renderMap() {
   });
 
   const legend = $('#map-legend');
+  const allyMark = game.alliesOf(s.playerFaction).length
+    ? `<span><i style="background:var(--gold-bright, #e8d49a)"></i>동맹</span>`
+    : '';
   legend.innerHTML =
     Object.keys(FACTIONS)
       .filter((fid) => game.factionCities(fid).length > 0)
       .map((fid) => {
         const f = factionView(fid);
-        return `<span><i style="background:${f.color}"></i>${f.name}(${game.factionCities(fid).length})</span>`;
+        const label = ownerName(fid);
+        const ally = game.areAllied(s.playerFaction, fid) ? ' ·동맹' : '';
+        return `<span><i style="background:${f.color}"></i>${escapeHtml(label)}(${game.factionCities(fid).length})${ally}</span>`;
       })
       .join('') +
     `<span><i style="background:#6b6358"></i>중립</span>` +
+    allyMark +
     `<span><i style="background:#8a8478"></i>아군·금없음</span>` +
     `<span><i style="background:#5c574e"></i>아군·활동완료</span>`;
 }
@@ -464,7 +500,8 @@ function updateHud() {
   const s = game.state;
   const f = factionView(s.playerFaction);
   const res = game.playerResources();
-  $('#hud-faction').textContent = f.name;
+  $('#hud-faction').textContent = ownerName(s.playerFaction);
+  $('#hud-faction').title = livingRulerName(s.playerFaction) || f.name || '';
   $('#hud-faction').style.background = f.color;
   $('#hud-turn').textContent = game.dateLabel();
   $('#hud-gold').textContent = res.gold.toLocaleString();
@@ -568,14 +605,16 @@ function openCity(cityId) {
   const c = game.getCity(cityId);
   const mine = c.owner === game.state.playerFaction;
   $('#city-name').textContent = c.name;
-  $('#city-owner').textContent = ownerName(c.owner);
+  $('#city-owner').textContent = ownerName(c.owner) + (game.areAllied(game.state.playerFaction, c.owner) ? ' · 동맹' : '');
   $('#city-owner').style.color = ownerColor(c.owner);
   syncCityNextButton(cityId);
 
   $('#city-hero').innerHTML = `
     <div class="city-banner" style="--c:${ownerColor(c.owner)}">
       <strong>${c.name}</strong>
-      <span>${ownerName(c.owner)} 지배</span>
+      <span>${ownerName(c.owner)} 지배${
+        game.areAllied(game.state.playerFaction, c.owner) ? ' · 동맹' : ''
+      }</span>
     </div>
   `;
 
@@ -689,7 +728,32 @@ function openCity(cityId) {
       actions.appendChild(btn);
     });
   } else {
-    actions.innerHTML = `<p class="hint">적·중립 성의 재야·적장에게 영입·유언비어를 쓸 수 있습니다. 인접 아군 성에서 출병해 공격할 수도 있습니다.</p>`;
+    const owner = c.owner;
+    const isAlly = owner && FACTIONS[owner] && game.areAllied(game.state.playerFaction, owner);
+    if (owner === 'neutral' || !FACTIONS[owner]) {
+      actions.innerHTML = `<p class="hint">적·중립 성의 재야·적장에게 영입·유언비어를 쓸 수 있습니다. 인접 아군 성에서 출병해 공격할 수도 있습니다.</p>`;
+    } else if (isAlly) {
+      actions.innerHTML = `<p class="hint">동맹 세력입니다. 공격할 수 없습니다.</p>
+        <button type="button" class="btn btn-action btn-danger" id="btn-break-ally">동맹 파기</button>`;
+      $('#btn-break-ally')?.addEventListener('click', () => confirmBreakAlliance(owner, () => openCity(cityId)));
+    } else {
+      const ch = game.calcAllianceChance(owner);
+      actions.innerHTML = `<p class="hint">적 세력입니다. 영입·유언비어를 쓰거나, 인접 성에서 출병할 수 있습니다.</p>
+        <button type="button" class="btn btn-action" id="btn-propose-ally">동맹 제의 ${ch}% · 금${ALLIANCE.proposeCost}</button>`;
+      $('#btn-propose-ally')?.addEventListener('click', () => {
+        const r = game.proposeAlliance(owner);
+        if (!r.ok) {
+          SFX.error();
+          toast(r.msg);
+        } else {
+          SFX.recruit();
+          toast(r.msg, { silent: true });
+        }
+        openCity(cityId);
+        updateHud();
+        renderMap();
+      });
+    }
   }
 
   const gens = game.generalsInCity(cityId);
@@ -706,11 +770,12 @@ function openCity(cityId) {
       const canExecute = mine && canPersuade;
       const isGov = gov && gov.id === g.id;
       const recChance = canPersuade ? game.recruitChancePreview(g.id) : 0;
+      const recCost = canPersuade ? game.recruitCost(g) : 0;
       const rumChance = canPersuade ? game.rumorChancePreview(g.id) : 0;
       card.innerHTML = `
         ${face(g)}
         <div class="g-card-main">
-        <div class="g-name">${g.name} ${genderTag(g)}${isGov ? ' <span class="gov-tag">성주</span>' : ''} <small>${g.faction === 'free' ? '재야' : ownerName(g.faction)} · ${game.getAge(g)}세 · ${game.activityLabel(g)}</small></div>
+        <div class="g-name">${g.name} ${genderTag(g)}${isGov ? ' <span class="gov-tag">성주</span>' : ''}${g.captive ? ' <span class="captive-tag">포로</span>' : ''} <small>${sideLabel(g)} · ${game.getAge(g)}세 · ${game.activityLabel(g)}</small></div>
         <div class="g-stats">
           <span>통${g.lea}</span><span>무${g.war}</span><span>지${g.int}</span><span>정${g.pol}</span><span>매${g.cha}</span>
         </div>
@@ -721,7 +786,7 @@ function openCity(cityId) {
         <div class="g-card-actions">
           ${
             canPersuade
-              ? `<button type="button" class="btn btn-sm" data-recruit="${g.id}">즉시영입 ${recChance}%</button>
+              ? `<button type="button" class="btn btn-sm" data-recruit="${g.id}">즉시영입 ${recChance}% · 금${recCost}</button>
                  <button type="button" class="btn btn-sm" data-dispatch="${g.id}">파견영입</button>
                  <button type="button" class="btn btn-sm" data-rumor="${g.id}">유언비어 ${rumChance}%</button>
                  <button type="button" class="btn btn-sm" data-gift="${g.id}">선물</button>
@@ -934,7 +999,16 @@ function showMarchModal(fromId, presetToId = null) {
     .playerCities()
     .filter((id) => id !== fromId)
     .sort((a, b) => game.pathDistance(fromId, a) - game.pathDistance(fromId, b));
-  const attackTargets = neighbors.filter((n) => game.state.cities[n].owner !== game.state.playerFaction);
+  const attackTargets = neighbors.filter((n) => {
+    const owner = game.state.cities[n].owner;
+    if (owner === game.state.playerFaction) return false;
+    if (owner && game.areAllied(game.state.playerFaction, owner)) return false;
+    return true;
+  });
+  const alliedNeighbors = neighbors.filter((n) => {
+    const owner = game.state.cities[n].owner;
+    return owner && game.areAllied(game.state.playerFaction, owner);
+  });
 
   const moveOpts = playerCities
     .map((n) => {
@@ -964,6 +1038,11 @@ function showMarchModal(fromId, presetToId = null) {
         ${!moveOpts && !atkOpts ? '<option value="">이동·공격 대상 없음</option>' : ''}
       </select>
     </label>
+    ${
+      alliedNeighbors.length
+        ? `<p class="hint">동맹 성(${alliedNeighbors.map((n) => CITIES[n].name).join('·')})은 공격할 수 없습니다.</p>`
+        : ''
+    }
     <p class="hint" id="m-eta">—</p>
     <label class="field">병력 <span id="m-troop-val">${defaultTroops.toLocaleString()}</span>
       <small class="hint">이동은 0 가능(장수만) · 공격/병력수송 최소 ${unit.toLocaleString()} · 보유 ${from.troops.toLocaleString()}</small>
@@ -1762,6 +1841,161 @@ function finishBattle() {
   }
 }
 
+function confirmBreakAlliance(fid, onDone = null) {
+  const name = ownerName(fid);
+  openModal(
+    '동맹 파기',
+    `<p>${escapeHtml(name)}과의 맹약을 끊겠습니까?</p><p class="hint">파기하면 ${ALLIANCE.cooldownMonths}개월간 다시 제의할 수 없고, 상대 장수의 관심이 떨어집니다.</p>`,
+    [
+      { label: '취소' },
+      {
+        label: '파기',
+        primary: true,
+        onClick: () => {
+          const r = game.breakAlliance(fid);
+          if (!r.ok) {
+            SFX.error();
+            toast(r.msg);
+          } else {
+            SFX.nav();
+            toast(r.msg, { silent: true });
+          }
+          updateHud();
+          renderMap();
+          onDone?.();
+        },
+      },
+    ]
+  );
+}
+
+function showAllianceModal() {
+  if (!game.state) return;
+  SFX.nav();
+  const player = game.state.playerFaction;
+  const offers = game.pendingAllianceOffers();
+  const living = game.livingFactions().filter((fid) => fid !== player);
+  const allies = game.alliesOf(player);
+
+  const offerHtml = offers.length
+    ? `<p class="hint">들어온 제의</p>
+       <div class="diplo-list">${offers
+         .map((o) => {
+           const f = factionView(o.from);
+           const label = ownerName(o.from);
+           const ruler = game.findFactionRulerGeneral(o.from);
+           return `<div class="diplo-row">
+             <div class="diplo-main">
+               <strong>${escapeHtml(label)}</strong>
+               <span class="muted">${ruler ? `관${ruler.favor ?? 20} · ` : ''}${game.factionCities(o.from).length}성 · ${o.turnsLeft}개월 남음</span>
+             </div>
+             <div class="diplo-actions">
+               <button type="button" class="btn btn-sm btn-primary" data-accept="${o.from}">수락</button>
+               <button type="button" class="btn btn-sm" data-reject="${o.from}">거절</button>
+             </div>
+           </div>`;
+         })
+         .join('')}</div>`
+    : '';
+
+  const rows = living
+    .map((fid) => {
+      const f = factionView(fid);
+      const cities = game.factionCities(fid).length;
+      const allied = allies.includes(fid);
+      const neighbor = game.factionsNeighbor(player, fid);
+      const theirAllies = game
+        .alliesOf(fid)
+        .map((id) => ownerName(id))
+        .join('·');
+      const wait = game.cooldownLeft(player, fid);
+      let actions = '';
+      if (allied) {
+        actions = `<button type="button" class="btn btn-sm btn-danger" data-break="${fid}">파기</button>`;
+      } else if (wait > 0) {
+        actions = `<span class="muted">${wait}개월 후 재제의</span>`;
+      } else if (allies.length >= ALLIANCE.maxAllies) {
+        actions = `<span class="muted">동맹 한도</span>`;
+      } else {
+        const ch = game.calcAllianceChance(fid);
+        actions = `<button type="button" class="btn btn-sm" data-propose="${fid}">제의 ${ch}% · 금${ALLIANCE.proposeCost}</button>`;
+      }
+      const label = ownerName(fid);
+      return `<div class="diplo-row">
+        <div class="diplo-main">
+          <strong>${escapeHtml(label)} ${allied ? '<span class="ally-tag">동맹</span>' : ''}</strong>
+          <span class="muted">${cities}성${neighbor ? ' · 인접' : ''}${
+            theirAllies ? ` · 상대맹약 ${escapeHtml(theirAllies)}` : ''
+          }</span>
+        </div>
+        <div class="diplo-actions">${actions}</div>
+      </div>`;
+    })
+    .join('');
+
+  openModal(
+    '외교 · 동맹',
+    `<p class="hint">동맹끼리는 서로 공격하지 않습니다. 세력당 최대 <b>${ALLIANCE.maxAllies}</b>개국. 제의 비용 금 ${ALLIANCE.proposeCost}.</p>
+     ${offerHtml}
+     <div class="diplo-list">${rows || '<p class="hint">상대 세력이 없습니다.</p>'}</div>`,
+    [{ label: '닫기', primary: true }]
+  );
+
+  requestAnimationFrame(() => {
+    $$('#modal-body [data-propose]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const r = game.proposeAlliance(btn.dataset.propose);
+        if (!r.ok) {
+          SFX.error();
+          toast(r.msg);
+        } else {
+          SFX.recruit();
+          toast(r.msg, { silent: true });
+        }
+        updateHud();
+        renderMap();
+        closeModal();
+        showAllianceModal();
+      });
+    });
+    $$('#modal-body [data-break]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeModal();
+        confirmBreakAlliance(btn.dataset.break, () => showAllianceModal());
+      });
+    });
+    $$('#modal-body [data-accept]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const r = game.acceptAllianceOffer(btn.dataset.accept);
+        if (!r.ok) {
+          SFX.error();
+          toast(r.msg);
+        } else {
+          SFX.recruit();
+          toast(r.msg, { silent: true });
+        }
+        updateHud();
+        renderMap();
+        closeModal();
+        showAllianceModal();
+      });
+    });
+    $$('#modal-body [data-reject]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const r = game.rejectAllianceOffer(btn.dataset.reject);
+        if (!r.ok) {
+          SFX.error();
+          toast(r.msg);
+        } else {
+          toast(r.msg, { silent: true });
+        }
+        closeModal();
+        showAllianceModal();
+      });
+    });
+  });
+}
+
 function showDiplomacyModal() {
   if (!game.state) return;
   SFX.nav();
@@ -1785,8 +2019,9 @@ function showDiplomacyModal() {
     .slice(0, 40)
     .map((g) => {
       const city = CITIES[g.city]?.name || '?';
-      const side = g.faction === 'free' ? '재야' : ownerName(g.faction);
+      const side = sideLabel(g);
       const rc = game.recruitChancePreview(g.id);
+      const recCost = game.recruitCost(g);
       const um = game.rumorChancePreview(g.id);
       const inPlayerCity = game.state.cities[g.city]?.owner === game.state.playerFaction;
       return `<div class="diplo-row">
@@ -1796,7 +2031,7 @@ function showDiplomacyModal() {
           <span class="muted">${side} · ${city} · 충${g.loyalty ?? 70} · 관${g.favor ?? 30}</span>
         </div>
         <div class="diplo-actions">
-          <button type="button" class="btn btn-sm" data-recruit="${g.id}">즉시 ${rc}%</button>
+          <button type="button" class="btn btn-sm" data-recruit="${g.id}">즉시 ${rc}% · 금${recCost}</button>
           <button type="button" class="btn btn-sm" data-dispatch="${g.id}">파견</button>
           <button type="button" class="btn btn-sm" data-rumor="${g.id}">유언비어 ${um}%</button>
           <button type="button" class="btn btn-sm" data-gift="${g.id}">선물</button>
@@ -2283,11 +2518,12 @@ function showHelp() {
       <li>게임을 이른 시대부터 시작하면, 역사 연도가 될 때 <b>원소·공손찬·유표</b> 등 새 제후가 기병할 수 있습니다. 예정 성이 점령되어 있으면 다른 중립 성에서, 군주·장수가 이미 다른 세력이면 그대로 둡니다.</li>
       <li>장수에게 <b>나이</b>가 있으며, ${AGE_RULES.marchMinAge}세 미만·사망·미등장은 목록에 표시되지 않고 출진할 수 없습니다. 역사적 사망·노환으로 세상을 뜹니다.</li>
       <li>군주가 죽으면 자손·심복이 계승하고, 후계가 없으면 패망합니다.</li>
-      <li>맵 <b>인재</b> 또는 성 주둔 장수에서 재야·적장을 <b>영입</b>할 수 있습니다. <b>파견 영입</b>은 선택한 장수의 매력으로 설득하며, 출발 성이 멀수록 더 많은 개월이 걸립니다. 즉시 영입은 세력 최고 매력 기준입니다. <b>군주(포로·재야)</b>를 영입하면 관련 장수의 관심과 영입 확률이 올라갑니다.</li>
+      <li>맵 <b>인재</b> 또는 성 주둔 장수에서 재야·적장을 <b>영입</b>할 수 있습니다. <b>파견 영입</b>은 선택한 장수의 매력으로 설득하며, 출발 성이 멀수록 더 많은 개월이 걸립니다. 즉시 영입은 세력 최고 매력 기준입니다. 재야 영입비는 적장보다 낮고, <b>포로</b>는 매달 충성이 떨어져 설득이 쉬워집니다. <b>군주</b>를 포로로 잡거나 영입하면 관련 장수의 관심과 영입 확률이 올라갑니다.</li>
       <li><b>유언비어</b>는 지력이 높을수록 성공하기 쉽고, 성공 시 상대 충성이 떨어집니다.</li>
       <li>아군 성의 포로·재야는 <b>참수</b>할 수 있습니다. (잔혹하면 아군 충성·관심이 흔들릴 수 있음)</li>
       <li>출병·이동 기본 병력은 <b>1부대(${AFFINITY.troopUnit}명)</b>이며, 진형도 기본 1팀입니다. 아군 성 이동 시 <b>금·병량</b>도 보낼 수 있고, <b>장수만</b> 보낼 수도 있습니다.</li>
       <li>아군 성끼리는 <b>어디든</b> 이동 가능합니다. 도로 거리가 멀수록 <b>도착까지 개월(턴)</b>이 더 걸립니다. 공격은 인접 성만 즉시 가능합니다.</li>
+      <li>맵 <b>외교</b>에서 다른 세력과 <b>동맹</b>을 맺을 수 있습니다 (최대 ${ALLIANCE.maxAllies}개국 · 제의 금 ${ALLIANCE.proposeCost}). 동맹끼리는 공격하지 않으며, 적 세력이 제의해 오기도 합니다. 파기하면 한동안 다시 맺을 수 없습니다.</li>
       <li>재직 중인 적 군주는 직접 영입할 수 없고(포로·재야는 가능), 충성이 낮아진 적장은 영입이 쉬워집니다.</li>
       <li><b>장수 → 신규 장수</b>로 나만의 장수를 만들 수 있습니다.</li>
       <li><b>전체 성을 모두</b> 점령하면 천하통일입니다.</li>
@@ -2458,7 +2694,7 @@ function showGameOver(type) {
     SFX.victory();
     openModal(
       '천하통일',
-      `<p class="ending">${f.ruler}이(가) 대륙을 평정하였다.<br/>${game.dateLabel()}</p>
+      `<p class="ending">${escapeHtml(livingRulerName(game.state.playerFaction) || f.ruler)}이(가) 대륙을 평정하였다.<br/>${game.dateLabel()}</p>
        <p class="hint">난세가 끝나고, 새로운 역사가 시작된다.</p>`,
       [
         {
@@ -2491,12 +2727,13 @@ function endTurn() {
       label: '진행',
       primary: true,
       onClick: () => {
-        const { aiReports, win, stories, births, affinityMsgs, lifeMsgs, marchMsgs, missionMsgs } =
+        const { aiReports, win, stories, births, affinityMsgs, lifeMsgs, marchMsgs, missionMsgs, allianceMsgs } =
           game.endTurn();
         SFX.turn();
         updateHud();
         renderMap();
-        if (missionMsgs?.length) toast(missionMsgs[0], { silent: true });
+        if (allianceMsgs?.length) toast(allianceMsgs[0], { silent: true });
+        else if (missionMsgs?.length) toast(missionMsgs[0], { silent: true });
         else if (marchMsgs?.length) toast(marchMsgs[0], { silent: true });
         else if (lifeMsgs?.length) toast(lifeMsgs[0], { silent: true });
         else if (births?.length) toast(births[0], { silent: true });
@@ -2545,6 +2782,7 @@ export function initUI() {
 
   $('#btn-generals').addEventListener('click', renderGenerals);
   $('#btn-diplomacy')?.addEventListener('click', showDiplomacyModal);
+  $('#btn-alliance')?.addEventListener('click', showAllianceModal);
   $('#btn-items').addEventListener('click', renderItems);
   $('#btn-create-general').addEventListener('click', showCreateGeneralModal);
   $('#btn-relations').addEventListener('click', () => {

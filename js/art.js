@@ -145,78 +145,135 @@ function lookFor(g) {
 
 function portraitInner(g, look, pid) {
   const { skin, hair, beard, hat, robe, accent, eyes, acc, female, h } = look;
-  const eyeY = 42;
-  const brow = eyes === 'fierce' ? -3 : eyes === 'kind' ? 2 : eyes === 'cunning' ? -1 : 0;
-  const eyeW = eyes === 'fierce' ? 5.2 : 4.6;
-  const mouthY = 54;
-  const mouth = eyes === 'fierce' ? `M 35 ${mouthY} Q 40 ${mouthY + 1} 45 ${mouthY}` : eyes === 'kind' ? `M 35 ${mouthY} Q 40 ${mouthY + 4} 45 ${mouthY}` : `M 36 ${mouthY} L 44 ${mouthY}`;
-  const faceW = 22 + (h % 5);
-  const cheek = female ? 0.6 : 0;
-  const shadow = mix(skin, '#6a4030', 0.35);
+  const shadow = mix(skin, '#5a3020', 0.42);
+  const highlight = mix(skin, '#fff6ea', 0.38);
+  const lip = mix(skin, female ? '#a03440' : '#8a4038', female ? 0.42 : 0.22);
+  const hairDeep = mix(hair, '#050302', 0.45);
+  const browY = eyes === 'fierce' ? 78 : eyes === 'kind' ? 84 : eyes === 'cunning' ? 80 : 82;
+  const eyeOpen = eyes === 'fierce' ? 7.2 : eyes === 'kind' ? 6.2 : 6.6;
+  const warrior = (g.war ?? 50) >= 80;
+  const lx = 66;
+  const rx = 94;
+  const ey = 90;
+
+  const backHair = female
+    ? `<path d="M36 70 Q8 90 18 168 Q40 150 52 170 Q80 188 108 170 Q120 150 142 168 Q152 90 124 70 Q80 48 36 70" fill="${hairDeep}"/>
+       <path d="M40 72 Q16 96 28 160 Q80 142 132 160 Q144 96 120 72 Q80 54 40 72" fill="${hair}"/>`
+    : hat === 'wild'
+      ? `<path d="M28 78 Q10 40 44 48 Q80 18 116 48 Q150 40 132 78 Q80 52 28 78" fill="${hair}"/>`
+      : `<path d="M44 70 Q22 86 30 118 Q80 96 130 118 Q138 86 116 70 Q80 50 44 70" fill="${hairDeep}"/>`;
+
+  const bangs = female
+    ? `<path d="M48 62 Q80 78 112 62 Q108 88 80 84 Q52 88 48 62" fill="${hair}"/>
+       <path d="M54 66 Q68 80 80 70" fill="none" stroke="${hairDeep}" stroke-width="1.4" opacity=".45"/>
+       <path d="M80 70 Q96 80 106 66" fill="none" stroke="${hairDeep}" stroke-width="1.4" opacity=".45"/>`
+    : hat === 'none' || hat === 'wild'
+      ? `<path d="M50 58 Q80 42 110 58 Q108 78 80 72 Q52 78 50 58" fill="${hair}"/>
+         <ellipse cx="80" cy="46" rx="14" ry="10" fill="${hair}"/>`
+      : `<path d="M52 68 Q80 58 108 68 Q104 80 80 76 Q56 80 52 68" fill="${hair}"/>`;
+
+  const hats = {
+    none: '',
+    bun: `<ellipse cx="80" cy="36" rx="16" ry="13" fill="${hairDeep}"/><ellipse cx="80" cy="34" rx="13" ry="10" fill="${hair}"/><circle cx="80" cy="28" r="2.4" fill="${accent}"/>`,
+    flower: `<g transform="translate(118 48)"><circle r="9" fill="${accent}"/><circle cx="-5" cy="-3" r="6" fill="${mix(accent, '#fff', 0.2)}"/><circle r="3" fill="#f4e4c8"/></g>`,
+    helm: `<path d="M42 64 Q80 18 118 64 L114 76 Q80 48 46 76 Z" fill="url(#${pid}-metal)"/><path d="M42 64 Q80 22 118 64" fill="none" stroke="${accent}" stroke-width="2"/><rect x="40" y="70" width="80" height="12" rx="2" fill="#1c1c1a"/><path d="M76 22 L80 8 L84 22" fill="${accent}"/>`,
+    cap: `<path d="M46 66 Q80 28 114 66 L110 76 Q80 50 50 76 Z" fill="#241810"/><rect x="58" y="62" width="44" height="10" rx="1" fill="${accent}" opacity=".75"/>`,
+    scholar: `<path d="M50 62 Q80 24 110 62 L106 74 H54 Z" fill="#1e1a14"/><rect x="72" y="16" width="16" height="22" fill="#14110c"/><rect x="68" y="12" width="24" height="7" rx="1" fill="${accent}"/>`,
+    guan: `<path d="M42 62 Q80 16 118 62 L112 76 Q80 46 48 76 Z" fill="#163d28"/><path d="M42 62 Q80 20 118 62" fill="none" stroke="${accent}" stroke-width="2.2"/><rect x="54" y="58" width="52" height="12" fill="#1f5c3a"/>`,
+    crown: `<path d="M42 68 L50 40 L64 58 L80 28 L96 58 L110 40 L118 68 Z" fill="url(#${pid}-gold)"/><rect x="46" y="66" width="68" height="10" fill="${robe}"/><circle cx="80" cy="44" r="3.2" fill="#fff3c8"/>`,
+    plume: `<path d="M42 64 Q80 18 118 64 L114 76 Q80 48 46 76 Z" fill="#5a4824"/><path d="M80 20 Q52 -6 42 28" fill="none" stroke="#c9a227" stroke-width="3.2" stroke-linecap="round"/><path d="M80 20 Q108 -6 118 28" fill="none" stroke="#c9a227" stroke-width="3.2" stroke-linecap="round"/>`,
+    turban: `<ellipse cx="80" cy="50" rx="40" ry="26" fill="#c4a227"/><ellipse cx="80" cy="46" rx="34" ry="18" fill="#d4b44a"/><path d="M44 52 Q80 66 116 52" fill="none" stroke="#6e1010" stroke-width="3"/>`,
+    wild: '',
+  };
 
   const beardPath = {
     none: '',
-    short: `<path d="M34 56 Q40 64 46 56 Q40 60 34 56" fill="${hair}"/>`,
-    neat: `<path d="M33 55 Q40 72 47 55 Q40 62 33 55" fill="${hair}"/>`,
-    long: `<path d="M32 54 Q40 86 48 54 Q40 68 32 54" fill="${hair}"/><path d="M38 56 Q40 90 42 56" fill="${hair}" opacity=".85"/>`,
-    wild: `<path d="M30 54 Q28 70 40 74 Q52 70 50 54 Q40 66 30 54" fill="${hair}"/>`,
+    short: `<path d="M62 118 Q80 136 98 118 Q80 128 62 118" fill="${hair}"/>`,
+    neat: `<path d="M60 116 Q80 154 100 116 Q80 132 60 116" fill="${hair}"/>`,
+    long: `<path d="M58 114 Q80 178 102 114 Q80 140 58 114" fill="${hair}"/><path d="M72 118 Q80 184 88 118" fill="${hairDeep}"/>`,
+    wild: `<path d="M54 114 Q46 148 80 158 Q114 148 106 114 Q80 140 54 114" fill="${hair}"/>`,
   }[beard];
 
-  const hats = {
-    none: female
-      ? `<ellipse cx="40" cy="26" rx="16" ry="10" fill="${hair}"/><path d="M24 30 Q18 48 22 62" fill="${hair}"/><path d="M56 30 Q62 48 58 62" fill="${hair}"/>`
-      : `<ellipse cx="40" cy="24" rx="15" ry="9" fill="${hair}"/><ellipse cx="40" cy="16" rx="5" ry="5" fill="${hair}"/>`,
-    bun: `<ellipse cx="40" cy="24" rx="16" ry="10" fill="${hair}"/><path d="M24 28 Q16 50 22 66" fill="${hair}"/><path d="M56 28 Q64 50 58 66" fill="${hair}"/><ellipse cx="40" cy="14" rx="7" ry="6" fill="${hair}"/><circle cx="40" cy="12" r="2" fill="${accent}"/>`,
-    flower: `<ellipse cx="40" cy="24" rx="16" ry="10" fill="${hair}"/><path d="M24 28 Q16 52 22 68" fill="${hair}"/><path d="M56 28 Q64 52 58 68" fill="${hair}"/><circle cx="56" cy="22" r="4.5" fill="${accent}"/><circle cx="54" cy="20" r="2" fill="#f4e4c8"/>`,
-    helm: `<path d="M22 28 Q40 8 58 28 L56 34 Q40 22 24 34 Z" fill="#4a4a48" stroke="${accent}" stroke-width="1.2"/><rect x="22" y="30" width="36" height="6" rx="1" fill="#2a2a28"/><path d="M38 10 L40 4 L42 10" fill="${accent}"/>`,
-    cap: `<path d="M24 28 Q40 12 56 28 L54 32 Q40 20 26 32 Z" fill="#2a2018" stroke="${accent}" stroke-width="1"/><rect x="30" y="26" width="20" height="5" fill="${accent}" opacity=".7"/>`,
-    scholar: `<path d="M26 26 Q40 10 54 26 L52 32 H28 Z" fill="#2a241c" stroke="${accent}" stroke-width="1"/><rect x="36" y="8" width="8" height="10" fill="#1a1612"/><rect x="34" y="6" width="12" height="3" fill="${accent}"/>`,
-    guan: `<path d="M22 26 Q40 8 58 26 L55 34 Q40 20 25 34 Z" fill="#1f5c3a" stroke="${accent}" stroke-width="1.4"/><rect x="28" y="24" width="24" height="6" fill="#163d28"/>`,
-    crown: `<path d="M22 28 L26 16 L32 24 L40 12 L48 24 L54 16 L58 28 Z" fill="${accent}" stroke="#6e1010" stroke-width="1"/><rect x="24" y="28" width="32" height="5" fill="${robe}"/>`,
-    plume: `<path d="M22 28 Q40 8 58 28 L56 34 Q40 22 24 34 Z" fill="#6a5428" stroke="${accent}" stroke-width="1.2"/><path d="M40 8 Q28 -2 24 10" fill="none" stroke="#c9a227" stroke-width="2"/><path d="M40 8 Q52 -2 56 10" fill="none" stroke="#c9a227" stroke-width="2"/>`,
-    turban: `<ellipse cx="40" cy="22" rx="18" ry="12" fill="#c4a227"/><path d="M22 24 Q40 30 58 24" fill="none" stroke="#6e1010" stroke-width="2"/>`,
-    wild: `<path d="M20 32 Q18 12 32 18 Q40 6 48 18 Q62 12 60 32 Q40 22 20 32" fill="${hair}"/>`,
-  };
+  const mustache =
+    !female && beard !== 'none'
+      ? `<path d="M64 114 Q72 118 80 112 Q88 118 96 114" fill="none" stroke="${hair}" stroke-width="2.4" stroke-linecap="round"/>`
+      : '';
 
-  const armorLine =
-    (g.war ?? 50) >= 80
-      ? `<path d="M22 78 L28 70 L52 70 L58 78" fill="none" stroke="${accent}" stroke-width="1.4"/><path d="M32 72 L40 86 L48 72" fill="none" stroke="${accent}" stroke-width="1"/>`
-      : `<path d="M26 76 Q40 82 54 76" fill="none" stroke="${accent}" stroke-width="1.2" opacity=".7"/>`;
+  const armor = warrior
+    ? `<path d="M38 154 L52 138 L108 138 L122 154" fill="none" stroke="${accent}" stroke-width="2.4"/><path d="M56 142 L80 168 L104 142" fill="none" stroke="${accent}" stroke-width="1.8"/><circle cx="80" cy="150" r="3" fill="${accent}"/>`
+    : `<path d="M50 152 Q80 164 110 152" fill="none" stroke="${accent}" stroke-width="1.8" opacity=".65"/>`;
 
-  const fan = acc === 'fan' ? `<g transform="translate(58 58) rotate(-18)"><path d="M0 0 L12 -16 L20 -6 L8 6 Z" fill="#e8dcc8" stroke="#3d6b5a" stroke-width="1"/><path d="M2 0 L14 -14" stroke="#3d6b5a" stroke-width=".6"/><path d="M4 2 L16 -10" stroke="#3d6b5a" stroke-width=".6"/></g>` : '';
+  const fan =
+    acc === 'fan'
+      ? `<g transform="translate(122 122) rotate(-16)"><path d="M0 0 L22 -30 L38 -10 L14 12 Z" fill="#efe4cc" stroke="#3d6b5a" stroke-width="1.4"/><path d="M4 0 L24 -26" stroke="#3d6b5a" stroke-width=".8"/><path d="M8 4 L28 -20" stroke="#3d6b5a" stroke-width=".8"/></g>`
+      : '';
 
   return `
     <defs>
-      <linearGradient id="${pid}-bg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${mix(robe, '#1a1208', 0.45)}"/>
-        <stop offset="100%" stop-color="#1a1208"/>
-      </linearGradient>
+      <radialGradient id="${pid}-bg" cx="50%" cy="28%" r="75%">
+        <stop offset="0%" stop-color="${mix(robe, '#3a2a18', 0.25)}"/>
+        <stop offset="70%" stop-color="${mix(robe, '#120c08', 0.55)}"/>
+        <stop offset="100%" stop-color="#0c0806"/>
+      </radialGradient>
       <linearGradient id="${pid}-robe" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${mix(robe, '#fff', 0.12)}"/>
-        <stop offset="100%" stop-color="${robe}"/>
+        <stop offset="0%" stop-color="${mix(robe, '#fff', 0.18)}"/>
+        <stop offset="45%" stop-color="${robe}"/>
+        <stop offset="100%" stop-color="${mix(robe, '#0a0604', 0.35)}"/>
       </linearGradient>
+      <radialGradient id="${pid}-skin" cx="38%" cy="32%" r="70%">
+        <stop offset="0%" stop-color="${highlight}"/>
+        <stop offset="55%" stop-color="${skin}"/>
+        <stop offset="100%" stop-color="${shadow}"/>
+      </radialGradient>
+      <linearGradient id="${pid}-metal" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${mix(accent, '#f0e0b0', 0.35)}"/>
+        <stop offset="40%" stop-color="#4a4a46"/>
+        <stop offset="100%" stop-color="#1a1a18"/>
+      </linearGradient>
+      <linearGradient id="${pid}-gold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f0e0a8"/>
+        <stop offset="50%" stop-color="${accent}"/>
+        <stop offset="100%" stop-color="#6a5018"/>
+      </linearGradient>
+      <radialGradient id="${pid}-glow" cx="50%" cy="40%" r="50%">
+        <stop offset="0%" stop-color="#fff8e8" stop-opacity=".16"/>
+        <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+      </radialGradient>
     </defs>
-    <rect width="80" height="96" fill="url(#${pid}-bg)"/>
-    <rect x="2" y="2" width="76" height="92" fill="none" stroke="${accent}" stroke-width="1.4" opacity=".75"/>
-    <rect x="5" y="5" width="70" height="86" fill="none" stroke="${accent}" stroke-width=".5" opacity=".35"/>
-    <ellipse cx="40" cy="86" rx="26" ry="10" fill="url(#${pid}-robe)"/>
-    <path d="M16 96 L22 70 Q40 62 58 70 L64 96 Z" fill="url(#${pid}-robe)"/>
-    ${armorLine}
-    <ellipse cx="40" cy="70" rx="8" ry="6" fill="${skin}"/>
-    <ellipse cx="40" cy="44" rx="${faceW / 2 + cheek}" ry="20" fill="${skin}"/>
-    <ellipse cx="28" cy="48" rx="4" ry="5" fill="${shadow}" opacity=".25"/>
-    <ellipse cx="52" cy="48" rx="4" ry="5" fill="${shadow}" opacity=".25"/>
-    ${hats[hat] || hats.none}
-    <path d="M${40 - eyeW * 2} ${eyeY + brow} Q${40 - eyeW} ${eyeY - 3 + brow} ${40 - 1} ${eyeY + brow}" fill="none" stroke="#2a1c14" stroke-width="1.3"/>
-    <path d="M${40 + 1} ${eyeY + brow} Q${40 + eyeW} ${eyeY - 3 + brow} ${40 + eyeW * 2} ${eyeY + brow}" fill="none" stroke="#2a1c14" stroke-width="1.3"/>
-    <ellipse cx="${40 - 7}" cy="${eyeY + 2}" rx="2.1" ry="2.4" fill="#1a1208"/>
-    <ellipse cx="${40 + 7}" cy="${eyeY + 2}" rx="2.1" ry="2.4" fill="#1a1208"/>
-    <circle cx="${40 - 6.4}" cy="${eyeY + 1.4}" r=".6" fill="#f4e8d8"/>
-    <circle cx="${40 + 7.6}" cy="${eyeY + 1.4}" r=".6" fill="#f4e8d8"/>
-    <path d="M40 46 L38 51 L42 51 Z" fill="${shadow}" opacity=".55"/>
-    <path d="${mouth}" fill="none" stroke="#8a5040" stroke-width="1.2" stroke-linecap="round"/>
+    <rect width="160" height="192" fill="url(#${pid}-bg)"/>
+    <ellipse cx="80" cy="70" rx="54" ry="40" fill="url(#${pid}-glow)"/>
+    ${backHair}
+    <path d="M28 192 L40 136 Q80 118 120 136 L132 192 Z" fill="url(#${pid}-robe)"/>
+    ${armor}
+    <ellipse cx="80" cy="132" rx="16" ry="12" fill="url(#${pid}-skin)"/>
+    <ellipse cx="52" cy="96" rx="7" ry="12" fill="url(#${pid}-skin)"/>
+    <ellipse cx="108" cy="96" rx="7" ry="12" fill="url(#${pid}-skin)"/>
+    <ellipse cx="80" cy="92" rx="${28 + (h % 5)}" ry="42" fill="url(#${pid}-skin)"/>
+    <ellipse cx="68" cy="100" rx="10" ry="8" fill="${mix(skin, '#c06050', 0.22)}" opacity="${female ? 0.28 : 0.12}"/>
+    <ellipse cx="92" cy="100" rx="10" ry="8" fill="${mix(skin, '#c06050', 0.22)}" opacity="${female ? 0.28 : 0.12}"/>
+    ${bangs}
+    ${hats[hat] || ''}
+    <path d="M${lx - 10} ${browY} Q${lx} ${browY - 6} ${lx + 11} ${browY + (eyes === 'cunning' ? 2 : 0)}" fill="none" stroke="#1a120c" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M${rx - 11} ${browY + (eyes === 'cunning' ? 2 : 0)} Q${rx} ${browY - 6} ${rx + 10} ${browY}" fill="none" stroke="#1a120c" stroke-width="2.3" stroke-linecap="round"/>
+    <ellipse cx="${lx}" cy="${ey}" rx="8.2" ry="${eyeOpen}" fill="#f4efe6"/>
+    <ellipse cx="${rx}" cy="${ey}" rx="8.2" ry="${eyeOpen}" fill="#f4efe6"/>
+    <path d="M${lx - 8} ${ey - 1} Q${lx} ${ey - eyeOpen - 1} ${lx + 8} ${ey - 1}" fill="none" stroke="#2a1c14" stroke-width="1.5"/>
+    <path d="M${rx - 8} ${ey - 1} Q${rx} ${ey - eyeOpen - 1} ${rx + 8} ${ey - 1}" fill="none" stroke="#2a1c14" stroke-width="1.5"/>
+    <ellipse cx="${lx}" cy="${ey + 0.6}" rx="4.1" ry="4.6" fill="#3a2414"/>
+    <ellipse cx="${rx}" cy="${ey + 0.6}" rx="4.1" ry="4.6" fill="#3a2414"/>
+    <ellipse cx="${lx}" cy="${ey + 0.8}" rx="2.2" ry="2.5" fill="#120c08"/>
+    <ellipse cx="${rx}" cy="${ey + 0.8}" rx="2.2" ry="2.5" fill="#120c08"/>
+    <circle cx="${lx - 1.4}" cy="${ey - 1.2}" r="1.15" fill="#fff"/>
+    <circle cx="${rx - 1.4}" cy="${ey - 1.2}" r="1.15" fill="#fff"/>
+    <path d="M80 92 L76 104 Q80 108 84 104 Z" fill="${shadow}" opacity=".5"/>
+    <path d="M80 94 L79 104" stroke="${highlight}" stroke-width="1.1" opacity=".55" stroke-linecap="round"/>
+    <path d="M74 116 Q80 ${eyes === 'kind' ? 124 : eyes === 'fierce' ? 118 : 120} 86 116" fill="none" stroke="${lip}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M76 117 Q80 121 84 117" fill="${lip}" opacity=".35"/>
+    ${mustache}
     ${beardPath || ''}
     ${fan}
+    <rect x="5" y="5" width="150" height="182" fill="none" stroke="${accent}" stroke-width="2.4" opacity=".7"/>
+    <rect x="10" y="10" width="140" height="172" fill="none" stroke="${accent}" stroke-width=".8" opacity=".28"/>
   `;
 }
 
@@ -226,7 +283,7 @@ export function portraitSvg(general, opts = {}) {
   const g = general || { id: 'unknown', name: '?', gender: 'm', war: 50, int: 50 };
   const look = lookFor({ ...g, age: opts.age ?? g.age });
   const pid = `p${uid(g.id)}_${opts.nid || 0}`;
-  return `<svg class="portrait-svg" viewBox="0 0 80 96" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(g.name || '장수')}">
+  return `<svg class="portrait-svg" viewBox="0 0 160 192" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(g.name || '장수')}" shape-rendering="geometricPrecision">
     ${portraitInner(g, look, pid)}
   </svg>`;
 }

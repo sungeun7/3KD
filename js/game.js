@@ -19,6 +19,7 @@ import {
   TRAVEL,
   ERAS,
   GOVERNOR,
+  ALLIANCE,
   resolveFaction,
   eraRosterIds,
   createInitialState,
@@ -92,6 +93,40 @@ export class Game {
     g.faction = 'free';
   }
 
+  isCaptive(g) {
+    return !!(g && g.captive && (g.faction === 'free' || !FACTIONS[g.faction]));
+  }
+
+  /** 전투·멸망으로 포로화 */
+  markCaptive(g, fromFaction = null) {
+    if (!g) return;
+    this.setGeneralFree(g, fromFaction);
+    g.captive = true;
+    const start = AFFINITY.captiveStartLoyalty;
+    g.loyalty = Math.min(g.loyalty || start, start);
+  }
+
+  /** 군주와 같은 세력·의형제·배우자 */
+  rulerRelatedGenerals(ruler, domainFaction = null) {
+    if (!ruler) return [];
+    const domain = domainFaction || this.rulerDomainFaction(ruler);
+    const oath = new Set(ruler.oathIds || []);
+    return this.state.generals.filter((x) => {
+      if (!x || !x.alive || x.dormant || x.id === ruler.id) return false;
+      if (!this.isListed(x)) return false;
+      if (x.faction === this.state.playerFaction) return false;
+      if (oath.has(x.id)) return true;
+      if (ruler.spouseId && x.id === ruler.spouseId) return true;
+      if (
+        domain &&
+        (x.faction === domain || x.formerFaction === domain || x.originFaction === domain)
+      ) {
+        return true;
+      }
+      return false;
+    });
+  }
+
   /** 해당 장수가 어느 세력의 군주(이름)인지 */
   rulerDomainFaction(g) {
     if (!g) return null;
@@ -114,27 +149,33 @@ export class Game {
 
   /** 군주 영입 시: 같은 세력·의형제·배우자 관심↑·영입보너스 */
   applyRulerRecruitBonus(ruler, domainFaction = null) {
-    const domain = domainFaction || this.rulerDomainFaction(ruler);
-    const oath = new Set(ruler.oathIds || []);
-    const related = this.state.generals.filter((x) => {
-      if (!x || !x.alive || x.dormant || x.id === ruler.id) return false;
-      if (!this.isListed(x)) return false;
-      if (x.faction === this.state.playerFaction) return false;
-      if (oath.has(x.id)) return true;
-      if (ruler.spouseId && x.id === ruler.spouseId) return true;
-      if (
-        domain &&
-        (x.faction === domain || x.formerFaction === domain || x.originFaction === domain)
-      ) {
-        return true;
-      }
-      return false;
-    });
+    const related = this.rulerRelatedGenerals(ruler, domainFaction);
     related.forEach((x) => {
       this.adjustFavor(x, AFFINITY.rulerRecruitFavor);
       x.recruitBonus = (x.recruitBonus || 0) + AFFINITY.rulerRecruitChanceBonus;
       if (x.faction !== 'free' && FACTIONS[x.faction]) {
         this.adjustLoyalty(x, -6);
+      }
+    });
+    return related.length;
+  }
+
+  /**
+   * 군주가 다른 세력에 편입(포로·멸망)되면 본인·관련 장수의 관심↑.
+   * 같은 달에 중복 적용하지 않음.
+   */
+  applyRulerAbsorbFavor(ruler, domainFaction = null) {
+    if (!ruler) return 0;
+    const stamp = this.state.year * 12 + this.state.month;
+    if (ruler.rulerAbsorbAt === stamp) return 0;
+    ruler.rulerAbsorbAt = stamp;
+    this.adjustFavor(ruler, AFFINITY.rulerAbsorbSelfFavor);
+    const related = this.rulerRelatedGenerals(ruler, domainFaction);
+    related.forEach((x) => {
+      this.adjustFavor(x, AFFINITY.rulerAbsorbFavor);
+      x.recruitBonus = (x.recruitBonus || 0) + AFFINITY.rulerAbsorbChanceBonus;
+      if (x.faction !== 'free' && FACTIONS[x.faction]) {
+        this.adjustLoyalty(x, -8);
       }
     });
     return related.length;
@@ -498,6 +539,7 @@ export class Game {
     general.city = cityId;
     general.loyalty = loyalty;
     general.favor = Math.max(general.favor || 30, 40);
+    general.captive = false;
     general.traveling = false;
     general.travelTo = null;
     general.travelFrom = null;
@@ -598,6 +640,7 @@ export class Game {
       childIds: [],
       marriedMonths: 0,
       monthsSinceBirth: 99,
+      captive: false,
     };
 
     c.gold -= cost;
@@ -629,6 +672,303 @@ export class Game {
     }
     c.gold -= amount;
     return { ok: true, cityId, city: c };
+  }
+
+  monthStamp() {
+    return (this.state.year || 0) * 12 + (this.state.month || 0);
+  }
+
+  ensureDiplomacy() {
+    if (!this.state.alliances) this.state.alliances = [];
+    if (!this.state.allianceOffers) this.state.allianceOffers = [];
+    if (!this.state.allianceCooldown) this.state.allianceCooldown = {};
+  }
+
+  allianceKey(a, b) {
+    return [a, b].sort().join('|');
+  }
+
+  livingFactions() {
+    return Object.keys(FACTIONS).filter((fid) => this.factionCities(fid).length > 0);
+  }
+
+  alliesOf(fid) {
+    this.ensureDiplomacy();
+    return (this.state.alliances || [])
+      .filter((x) => x.a === fid || x.b === fid)
+      .map((x) => (x.a === fid ? x.b : x.a))
+      .filter((id) => this.factionCities(id).length > 0);
+  }
+
+  areAllied(a, b) {
+    if (!a || !b || a === b) return false;
+    this.ensureDiplomacy();
+    const key = this.allianceKey(a, b);
+    return (this.state.alliances || []).some((x) => this.allianceKey(x.a, x.b) === key);
+  }
+
+  factionsNeighbor(a, b) {
+    return this.factionCities(a).some((cid) =>
+      (CITIES[cid]?.neighbors || []).some((n) => this.state.cities[n]?.owner === b)
+    );
+  }
+
+  allianceOnCooldown(a, b) {
+    this.ensureDiplomacy();
+    const until = this.state.allianceCooldown[this.allianceKey(a, b)] || 0;
+    return this.monthStamp() < until;
+  }
+
+  cooldownLeft(a, b) {
+    this.ensureDiplomacy();
+    return Math.max(0, (this.state.allianceCooldown[this.allianceKey(a, b)] || 0) - this.monthStamp());
+  }
+
+  setAllianceCooldown(a, b, months) {
+    this.ensureDiplomacy();
+    this.state.allianceCooldown[this.allianceKey(a, b)] = this.monthStamp() + months;
+  }
+
+  shiftFactionFavor(fid, delta) {
+    this.state.generals.forEach((g) => {
+      if (g.alive && g.faction === fid) this.adjustFavor(g, delta);
+    });
+  }
+
+  clearFactionDiplomacy(fid) {
+    this.ensureDiplomacy();
+    this.state.alliances = this.state.alliances.filter((x) => x.a !== fid && x.b !== fid);
+    this.state.allianceOffers = this.state.allianceOffers.filter((o) => o.from !== fid && o.to !== fid);
+  }
+
+  formAlliance(a, b) {
+    if (!a || !b || a === b || this.areAllied(a, b)) return false;
+    this.ensureDiplomacy();
+    this.state.alliances.push({
+      a,
+      b,
+      year: this.state.year,
+      month: this.state.month,
+    });
+    this.state.allianceOffers = this.state.allianceOffers.filter(
+      (o) =>
+        !((o.from === a && o.to === b) || (o.from === b && o.to === a))
+    );
+    return true;
+  }
+
+  calcAllianceChance(targetFid) {
+    const player = this.state.playerFaction;
+    if (!targetFid || targetFid === player) return 0;
+    const ruler = this.getRulerGeneral();
+    const cha = ruler?.cha || 50;
+    const myN = this.playerCities().length;
+    const theirN = this.factionCities(targetFid).length;
+    const total = Object.keys(this.state.cities).length || 1;
+    let chance = ALLIANCE.acceptBase + (cha - 55) * 0.45;
+    if (this.factionsNeighbor(player, targetFid)) chance += 14;
+    if (theirN < myN) chance += 8;
+    if (theirN > myN * 1.5) chance -= 12;
+    if (myN >= theirN * 2.5) chance -= 16;
+    if (myN / total >= 0.35) chance -= 10;
+    const theirRuler = this.findFactionRulerGeneral(targetFid);
+    if (theirRuler) {
+      chance += (theirRuler.favor || 20) / 5;
+      chance -= Math.max(0, (theirRuler.cha || 50) - 70) * 0.25;
+    }
+    return Math.max(8, Math.min(82, Math.round(chance)));
+  }
+
+  canProposeAlliance(targetFid) {
+    const player = this.state.playerFaction;
+    if (!targetFid || !FACTIONS[targetFid] || targetFid === player) {
+      return { ok: false, msg: '대상 세력이 없습니다.' };
+    }
+    if (!this.factionCities(targetFid).length) {
+      return { ok: false, msg: '이미 멸망한 세력입니다.' };
+    }
+    if (this.areAllied(player, targetFid)) {
+      return { ok: false, msg: '이미 동맹입니다.' };
+    }
+    if (this.alliesOf(player).length >= ALLIANCE.maxAllies) {
+      return { ok: false, msg: `동맹은 최대 ${ALLIANCE.maxAllies}개국까지입니다.` };
+    }
+    if (this.alliesOf(targetFid).length >= ALLIANCE.maxAllies) {
+      return { ok: false, msg: '상대는 이미 동맹이 가득합니다.' };
+    }
+    const wait = this.cooldownLeft(player, targetFid);
+    if (wait > 0) {
+      return { ok: false, msg: `맹약이 식지 않았습니다. (${wait}개월 후 재제의)` };
+    }
+    return { ok: true };
+  }
+
+  proposeAlliance(targetFid) {
+    const gate = this.canProposeAlliance(targetFid);
+    if (!gate.ok) return gate;
+    const pay = this.payFromCity(ALLIANCE.proposeCost);
+    if (!pay.ok) return pay;
+
+    const chance = this.calcAllianceChance(targetFid);
+    const fname = this.factionInfo(targetFid)?.name || targetFid;
+    if (Math.random() * 100 > chance) {
+      this.setAllianceCooldown(this.state.playerFaction, targetFid, ALLIANCE.failCooldownMonths);
+      this.shiftFactionFavor(targetFid, -4);
+      const msg = `${fname}이(가) 동맹을 거절하였다. (성공률 ${chance}% · 금 -${ALLIANCE.proposeCost})`;
+      this.addLog(msg);
+      return { ok: false, msg, chance };
+    }
+
+    this.formAlliance(this.state.playerFaction, targetFid);
+    this.shiftFactionFavor(targetFid, ALLIANCE.formFavorBonus);
+    const msg = `${fname}과(와) 동맹을 맺었다. (성공률 ${chance}% · 금 -${ALLIANCE.proposeCost})`;
+    this.addLog(msg);
+    return { ok: true, msg, chance };
+  }
+
+  breakAlliance(targetFid) {
+    const player = this.state.playerFaction;
+    if (!this.areAllied(player, targetFid)) {
+      return { ok: false, msg: '동맹이 아닙니다.' };
+    }
+    this.ensureDiplomacy();
+    this.state.alliances = this.state.alliances.filter(
+      (x) => this.allianceKey(x.a, x.b) !== this.allianceKey(player, targetFid)
+    );
+    this.setAllianceCooldown(player, targetFid, ALLIANCE.cooldownMonths);
+    this.shiftFactionFavor(targetFid, -ALLIANCE.breakFavorPenalty);
+    const fname = this.factionInfo(targetFid)?.name || targetFid;
+    const msg = `${fname}과의 동맹을 파기하였다. 상대의 마음이 식었다.`;
+    this.addLog(msg);
+    return { ok: true, msg };
+  }
+
+  pendingAllianceOffers() {
+    this.ensureDiplomacy();
+    const player = this.state.playerFaction;
+    return (this.state.allianceOffers || []).filter(
+      (o) => o.to === player && this.factionCities(o.from).length > 0
+    );
+  }
+
+  acceptAllianceOffer(fromFid) {
+    this.ensureDiplomacy();
+    const player = this.state.playerFaction;
+    const offer = (this.state.allianceOffers || []).find((o) => o.from === fromFid && o.to === player);
+    if (!offer) return { ok: false, msg: '제의가 없습니다.' };
+    if (this.areAllied(player, fromFid)) {
+      this.state.allianceOffers = this.state.allianceOffers.filter((o) => o !== offer);
+      return { ok: false, msg: '이미 동맹입니다.' };
+    }
+    if (this.alliesOf(player).length >= ALLIANCE.maxAllies) {
+      return { ok: false, msg: `동맹은 최대 ${ALLIANCE.maxAllies}개국까지입니다.` };
+    }
+    if (this.alliesOf(fromFid).length >= ALLIANCE.maxAllies) {
+      this.state.allianceOffers = this.state.allianceOffers.filter((o) => o !== offer);
+      return { ok: false, msg: '상대는 이미 다른 맹약을 맺었습니다.' };
+    }
+    this.formAlliance(player, fromFid);
+    this.shiftFactionFavor(fromFid, ALLIANCE.formFavorBonus);
+    const fname = this.factionInfo(fromFid)?.name || fromFid;
+    const msg = `${fname}의 동맹 제의를 받아들였다.`;
+    this.addLog(msg);
+    return { ok: true, msg };
+  }
+
+  rejectAllianceOffer(fromFid) {
+    this.ensureDiplomacy();
+    const player = this.state.playerFaction;
+    const before = this.state.allianceOffers.length;
+    this.state.allianceOffers = this.state.allianceOffers.filter(
+      (o) => !(o.from === fromFid && o.to === player)
+    );
+    if (this.state.allianceOffers.length === before) {
+      return { ok: false, msg: '제의가 없습니다.' };
+    }
+    this.setAllianceCooldown(player, fromFid, ALLIANCE.failCooldownMonths);
+    this.shiftFactionFavor(fromFid, -6);
+    const fname = this.factionInfo(fromFid)?.name || fromFid;
+    const msg = `${fname}의 동맹 제의를 거절하였다.`;
+    this.addLog(msg);
+    return { ok: true, msg };
+  }
+
+  processAlliances() {
+    this.ensureDiplomacy();
+    const msgs = [];
+    this.state.allianceOffers = this.state.allianceOffers
+      .map((o) => ({ ...o, turnsLeft: (o.turnsLeft || 1) - 1 }))
+      .filter((o) => {
+        if (!this.factionCities(o.from).length || !this.factionCities(o.to).length) return false;
+        if ((o.turnsLeft || 0) <= 0) {
+          if (o.to === this.state.playerFaction) {
+            const name = this.factionInfo(o.from)?.name || o.from;
+            const msg = `${name}의 동맹 제의가 기한이 지나 소멸하였다.`;
+            this.addLog(msg);
+            msgs.push(msg);
+          }
+          return false;
+        }
+        return true;
+      });
+    this.state.alliances = this.state.alliances.filter(
+      (x) => this.factionCities(x.a).length > 0 && this.factionCities(x.b).length > 0
+    );
+    return msgs;
+  }
+
+  maybeAiOfferAlliance(fid) {
+    const player = this.state.playerFaction;
+    if (fid === player) return null;
+    if (!this.factionCities(fid).length || !this.playerCities().length) return null;
+    if (this.areAllied(fid, player)) return null;
+    if (this.alliesOf(fid).length >= ALLIANCE.maxAllies) return null;
+    if (this.alliesOf(player).length >= ALLIANCE.maxAllies) return null;
+    if (this.allianceOnCooldown(fid, player)) return null;
+    if ((this.state.allianceOffers || []).some((o) => o.from === fid && o.to === player)) return null;
+
+    const myN = this.factionCities(fid).length;
+    const pN = this.playerCities().length;
+    const neighbor = this.factionsNeighbor(fid, player);
+    let p = neighbor ? 0.1 : 0.03;
+    if (neighbor && myN <= pN) p = 0.16;
+    if (pN >= 10 && neighbor) p = 0.2;
+    if (myN >= pN * 2) p *= 0.35;
+    if (Math.random() > p) return null;
+
+    this.ensureDiplomacy();
+    this.state.allianceOffers.push({
+      from: fid,
+      to: player,
+      turnsLeft: ALLIANCE.offerExpireMonths,
+    });
+    const msg = `${this.factionInfo(fid)?.name || fid}이(가) 동맹을 제의해 왔다.`;
+    this.addLog(msg);
+    return msg;
+  }
+
+  maybeAiAiAlliance(fid) {
+    const player = this.state.playerFaction;
+    if (fid === player) return null;
+    if (this.alliesOf(fid).length >= ALLIANCE.maxAllies) return null;
+    const pN = this.playerCities().length;
+    const candidates = this.livingFactions().filter(
+      (other) =>
+        other !== fid &&
+        other !== player &&
+        !this.areAllied(fid, other) &&
+        this.alliesOf(other).length < ALLIANCE.maxAllies &&
+        !this.allianceOnCooldown(fid, other) &&
+        this.factionsNeighbor(fid, other)
+    );
+    if (!candidates.length) return null;
+    const p = pN >= 8 ? 0.12 : 0.045;
+    if (Math.random() > p) return null;
+    const other = candidates[Math.floor(Math.random() * candidates.length)];
+    this.formAlliance(fid, other);
+    const msg = `${this.factionInfo(fid)?.name || fid}과(와) ${this.factionInfo(other)?.name || other}이(가) 동맹을 맺었다.`;
+    this.addLog(msg);
+    return msg;
   }
 
   isFemale(general) {
@@ -1031,7 +1371,13 @@ export class Game {
           this.adjustFavor(g, 1);
         }
       } else if (g.faction === 'free') {
-        // 방치된 재야 관심 소폭 하락
+        if (g.captive) {
+          const floor = AFFINITY.captiveLoyaltyMin;
+          if ((g.loyalty || 50) > floor) {
+            g.loyalty = Math.max(floor, (g.loyalty || 50) - AFFINITY.captiveLoyaltyDecay);
+          }
+        }
+        // 방치된 재야·포로 관심 소폭 하락
         if ((g.favor || 0) > 10) this.adjustFavor(g, -1);
       }
     });
@@ -1044,6 +1390,7 @@ export class Game {
       const city = this.state.cities[g.city];
       if (city) city.generalIds = city.generalIds.filter((id) => id !== g.id);
       this.setGeneralFree(g);
+      g.captive = false;
       g.loyalty = 40;
       this.adjustFavor(g, -15);
       if (city && !city.generalIds.includes(g.id)) city.generalIds.push(g.id);
@@ -1457,17 +1804,32 @@ export class Game {
     const fname = this.factionInfo(factionId)?.name || factionId;
     const seized =
       absorbItems && factionId !== this.state.playerFaction ? this.seizeRulerItems(factionId) : [];
+    const ruler = this.findFactionRulerGeneral(factionId);
+    let relatedN = 0;
+    if (absorbItems && ruler) {
+      relatedN = this.applyRulerAbsorbFavor(ruler, factionId);
+    }
 
     this.state.generals.forEach((g) => {
-      if (g.faction === factionId) this.setGeneralFree(g, factionId);
+      if (g.faction !== factionId) return;
+      this.setGeneralFree(g, factionId);
+      const city = this.state.cities[g.city];
+      if (city && city.owner && city.owner !== 'neutral' && city.owner !== factionId) {
+        g.captive = true;
+        g.loyalty = Math.min(g.loyalty || AFFINITY.captiveStartLoyalty, AFFINITY.captiveStartLoyalty);
+      }
     });
 
     let msg = `${fname} 세력이 멸망하였다!`;
     if (seized.length) {
       msg += ` 군주의 ${seized.map((i) => i.name).join('·')}을(를) 흡수하였다.`;
     }
+    if (relatedN > 0) {
+      msg += ` 관련 장수 ${relatedN}명이 ${fname} 군주 편입에 마음을 기울였다.`;
+    }
+    this.clearFactionDiplomacy(factionId);
     this.addLog(msg);
-    return { msg, seized, factionId };
+    return { msg, seized, factionId, relatedN };
   }
 
   /** 인접 여부 */
@@ -1723,13 +2085,20 @@ export class Game {
 
   recruitCost(g) {
     const isFree = g.faction === 'free' || g.faction === 'neutral' || !FACTIONS[g.faction];
-    const isEnemy = !isFree;
+    if (isFree) {
+      return (
+        AFFINITY.recruitFreeBaseCost +
+        g.war * 3 +
+        g.int * 2 +
+        Math.floor((g.loyalty || 50) * 1.2)
+      );
+    }
     return (
       AFFINITY.recruitBaseCost +
       g.war * 8 +
       g.int * 5 +
-      (isEnemy ? 400 : 0) +
-      Math.floor((g.loyalty || 50) * (isEnemy ? 6 : 2))
+      400 +
+      Math.floor((g.loyalty || 50) * 6)
     );
   }
 
@@ -1743,7 +2112,8 @@ export class Game {
       (g.recruitBonus || 0);
     if (isFree) {
       chance += 12;
-      chance += (60 - Math.min(60, g.loyalty || 50)) * 0.15;
+      chance += (60 - Math.min(60, g.loyalty || 50)) * 0.35;
+      if (g.captive) chance += 8;
     } else {
       chance += (100 - (g.loyalty || 70)) * 0.4;
       chance -= 10;
@@ -1773,6 +2143,7 @@ export class Game {
   applyRecruitSuccess(g, cha, payId) {
     const isFree = g.faction === 'free' || g.faction === 'neutral' || !FACTIONS[g.faction];
     const isEnemy = !isFree;
+    const wasCaptive = !!g.captive;
     const wasRuler = this.isRulerGeneral(g);
     const domain = this.rulerDomainFaction(g);
     if (g.faction && g.faction !== 'free' && FACTIONS[g.faction]) {
@@ -1783,14 +2154,15 @@ export class Game {
     const c = this.state.cities[payId];
     g.faction = this.state.playerFaction;
     g.city = payId;
+    g.captive = false;
     if (c && !c.generalIds.includes(g.id)) c.generalIds.push(g.id);
     g.loyalty = Math.min(100, 50 + Math.floor((g.favor || 30) / 3) + Math.floor(cha / 10));
     this.adjustFavor(g, 12);
     g.recruitBonus = 0;
     let relatedN = 0;
     if (wasRuler) relatedN = this.applyRulerRecruitBonus(g, domain);
-    const tag = isEnemy ? '적장 영입' : wasRuler ? '군주 영입' : '재야 영입';
-    return { tag, relatedN, wasRuler, isEnemy };
+    const tag = isEnemy ? '적장 영입' : wasRuler ? '군주 영입' : wasCaptive ? '포로 영입' : '재야 영입';
+    return { tag, relatedN, wasRuler, isEnemy, wasCaptive };
   }
 
   recruit(generalId, payCityId = null) {
@@ -2062,6 +2434,9 @@ export class Game {
     if (g.faction === this.state.playerFaction) {
       return { ok: false, msg: '아군에게는 유언비어를 쓸 수 없습니다.' };
     }
+    if (g.faction && FACTIONS[g.faction] && this.areAllied(this.state.playerFaction, g.faction)) {
+      return { ok: false, msg: '동맹 세력에게 유언비어를 퍼뜨릴 수 없습니다.' };
+    }
 
     const pay = this.payFromCity(AFFINITY.rumorCost);
     if (!pay.ok) return pay;
@@ -2153,6 +2528,12 @@ export class Game {
 
     // 공격: 인접만, 즉시
     if (to.owner !== this.state.playerFaction) {
+      if (to.owner && this.areAllied(this.state.playerFaction, to.owner)) {
+        return {
+          ok: false,
+          msg: `${this.factionInfo(to.owner)?.name || '동맹'}과(와) 동맹 중이므로 공격할 수 없습니다.`,
+        };
+      }
       if (!this.isNeighbor(fromId, toId)) {
         return { ok: false, msg: '공격은 인접한 성만 가능합니다. (장수 이동은 아군 성이면 어디든 가능)' };
       }
@@ -2767,10 +3148,20 @@ export class Game {
         }
       });
 
+      const offerMsg = this.maybeAiOfferAlliance(fid);
+      if (offerMsg) reports.push(offerMsg);
+      const pactMsg = this.maybeAiAiAlliance(fid);
+      if (pactMsg) reports.push(pactMsg);
+
       // 공격 시도
       const base = cities[Math.floor(Math.random() * cities.length)];
       const from = this.state.cities[base];
-      const targets = CITIES[base].neighbors.filter((n) => this.state.cities[n].owner !== fid);
+      const targets = CITIES[base].neighbors.filter((n) => {
+        const owner = this.state.cities[n].owner;
+        if (!owner || owner === fid) return false;
+        if (this.areAllied(fid, owner)) return false;
+        return true;
+      });
       if (!targets.length || from.troops < 4000) return;
 
       const target = targets.sort(
@@ -2818,7 +3209,7 @@ export class Game {
                 this.state.cities[retreat].generalIds.push(g.id);
                 g.city = retreat;
               } else {
-                this.setGeneralFree(g, prev);
+                this.markCaptive(g, prev);
                 to.generalIds.push(g.id);
               }
             }
@@ -2857,7 +3248,9 @@ export class Game {
 
   endTurn() {
     this.processIncome(this.state.playerFaction);
+    const allianceMsgs = this.processAlliances();
     const aiReports = this.runAI();
+    const diploReports = (aiReports || []).filter((m) => String(m).includes('동맹'));
 
     this.state.month += 1;
     let yearChanged = false;
@@ -2883,7 +3276,17 @@ export class Game {
     const eraStories = this.processEraEmergence();
     const stories = [...eraStories, ...this.checkStoryEvents()];
     const win = this.checkVictory();
-    return { aiReports, win, stories, births, affinityMsgs, lifeMsgs, marchMsgs, missionMsgs };
+    return {
+      aiReports,
+      win,
+      stories,
+      births,
+      affinityMsgs,
+      lifeMsgs,
+      marchMsgs,
+      missionMsgs,
+      allianceMsgs: [...allianceMsgs, ...diploReports],
+    };
   }
 
   checkVictory() {
@@ -3277,6 +3680,12 @@ export class Game {
     if (to.owner === this.state.playerFaction) {
       return this.moveArmy(fromId, toId, troops, generalIds);
     }
+    if (to.owner && this.areAllied(this.state.playerFaction, to.owner)) {
+      return {
+        ok: false,
+        msg: `${this.factionInfo(to.owner)?.name || '동맹'}과(와) 동맹 중이므로 공격할 수 없습니다.`,
+      };
+    }
     if (troops < 500) return { ok: false, msg: '최소 500명.' };
     if (from.troops - troops < 500) return { ok: false, msg: '수비 500명 이상 잔류 필요.' };
 
@@ -3391,10 +3800,17 @@ export class Game {
             g.city = retreat;
             log.push(`${g.name}이(가) ${CITIES[retreat].name}(으)로 퇴각.`);
           } else {
-            this.setGeneralFree(g, prevOwner);
-            g.loyalty = 45;
+            this.markCaptive(g, prevOwner);
             to.generalIds.push(g.id);
-            log.push(`${g.name}을(를) 포로로 잡았다. (재야)`);
+            log.push(`${g.name}을(를) 포로로 잡았다.`);
+            if (this.factionInfo(prevOwner)?.ruler === g.name) {
+              const relatedN = this.applyRulerAbsorbFavor(g, prevOwner);
+              if (relatedN > 0) {
+                log.push(
+                  `${g.name}이(가) 포로가 되자 관련 장수 ${relatedN}명의 관심이 올랐다.`
+                );
+              }
+            }
           }
         }
       });

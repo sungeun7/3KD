@@ -30,7 +30,7 @@ export const FACTIONS = {
   },
   hejin: {
     id: 'hejin',
-    name: '하',
+    name: '하진',
     ruler: '하진',
     color: '#8a6a3a',
     motto: '대장군, 조정을 지킨다',
@@ -39,7 +39,7 @@ export const FACTIONS = {
   },
   dongzhuo: {
     id: 'dongzhuo',
-    name: '동',
+    name: '동탁',
     ruler: '동탁',
     color: '#5c3d2e',
     motto: '서량의 포악으로 천하를 겁준다',
@@ -48,7 +48,7 @@ export const FACTIONS = {
   },
   yuanshao: {
     id: 'yuanshao',
-    name: '원',
+    name: '원소',
     ruler: '원소',
     color: '#4a6741',
     motto: '사세삼공, 북방의 맹주',
@@ -57,7 +57,7 @@ export const FACTIONS = {
   },
   gongsunzan: {
     id: 'gongsunzan',
-    name: '공손',
+    name: '공손찬',
     ruler: '공손찬',
     color: '#3a6b6b',
     motto: '백마의종, 유주를 지킨다',
@@ -515,42 +515,42 @@ export const ERAS = {
     playable: ['hejin', 'dongzhuo', 'wei', 'shu', 'wu'],
     factionMods: {
       hejin: {
-        name: '하',
+        name: '하진',
         ruler: '하진',
         motto: '대장군의 권세',
         desc: '낙양을 지키며 황건을 막고 조정을 붙든다.',
         startCities: ['luoyang', 'henei'],
       },
       dongzhuo: {
-        name: '동',
+        name: '동탁',
         ruler: '동탁',
         motto: '서량의 호랑이',
         desc: '양주의 정예로 장안·농서를 틀어쥐고 중원을 노린다.',
         startCities: ['changan', 'tianshui', 'anding'],
       },
       wei: {
-        name: '조',
+        name: '조조',
         ruler: '조조',
         motto: '의병으로 난세를 막는다',
         desc: '진류를 기반으로 황건을 토벌하며 중원에 발을 디딘다.',
         startCities: ['chenliu', 'puyang'],
       },
       shu: {
-        name: '유',
+        name: '유비',
         ruler: '유비',
         motto: '인의로 백성을 지킨다',
         desc: '도원의 의형제가 신야 일대에서 세력을 키운다.',
         startCities: ['xinye'],
       },
       wu: {
-        name: '손',
+        name: '손견',
         ruler: '손견',
         motto: '강동의 호랑이',
         desc: '장사·형남을 다스리며 남방의 기틀을 다진다.',
         startCities: ['changsha', 'lingling', 'guiyang'],
       },
       gongsunzan: {
-        name: '공손',
+        name: '공손찬',
         ruler: '공손찬',
         motto: '유주의 백마',
         desc: '북평에서 오환을 막고 유주를 지킨다.',
@@ -705,42 +705,42 @@ export const ERAS = {
     playable: ['dongzhuo', 'yuanshao', 'gongsunzan', 'wei', 'shu', 'wu'],
     factionMods: {
       dongzhuo: {
-        name: '동',
+        name: '동탁',
         ruler: '동탁',
         motto: '천자를 끼고 제후를 호령한다',
         desc: '낙양·장안을 장악하고 서량병으로 관동을 압박한다.',
         startCities: ['luoyang', 'changan', 'anding', 'tianshui'],
       },
       yuanshao: {
-        name: '원',
+        name: '원소',
         ruler: '원소',
         motto: '반동탁의 맹주',
         desc: '기주의 힘으로 관동 연합을 이끌며 동탁을 친다.',
         startCities: ['ye', 'nanpi', 'henei'],
       },
       gongsunzan: {
-        name: '공손',
+        name: '공손찬',
         ruler: '공손찬',
         motto: '백마의종',
         desc: '유주를 지키며 북방의 기병을 자랑한다.',
         startCities: ['beiping', 'xiangping'],
       },
       wei: {
-        name: '조',
+        name: '조조',
         ruler: '조조',
         motto: '천자를 받들어 역적을 친다',
         desc: '산동의 세력을 모아 중원으로 진격한다.',
         startCities: ['chenliu', 'puyang', 'xuchang'],
       },
       shu: {
-        name: '유',
+        name: '유비',
         ruler: '유비',
         motto: '한실을 받든다',
         desc: '서주 일대에서 인의를 지키며 세력을 키운다.',
         startCities: ['xiapi', 'langya'],
       },
       wu: {
-        name: '손',
+        name: '손견',
         ruler: '손견',
         motto: '전장을 누빈다',
         desc: '장강 유역에서 동탁군과 맞서며 이름을 떨친다.',
@@ -859,28 +859,28 @@ export const ERAS = {
     playable: ['yuanshao', 'wei', 'shu', 'wu'],
     factionMods: {
       yuanshao: {
-        name: '원',
+        name: '원소',
         ruler: '원소',
         motto: '북방의 패자',
         desc: '업을 중심으로 기·청·유를 아우르며 조조와 승부를 본다.',
         startCities: ['ye', 'nanpi', 'beiping', 'jinyang'],
       },
       wei: {
-        name: '조',
+        name: '조조',
         ruler: '조조',
         motto: '중원을 움켜쥔다',
         desc: '허창에 황제를 모시고 북방 패권을 다툰다.',
         startCities: ['xuchang', 'luoyang', 'chenliu', 'henei', 'runan'],
       },
       shu: {
-        name: '유',
+        name: '유비',
         ruler: '유비',
         motto: '의지할 곳을 찾는다',
         desc: '형북을 떠돌며 인재를 모으고 재기를 노린다.',
         startCities: ['xinye'],
       },
       wu: {
-        name: '손',
+        name: '손책',
         ruler: '손책',
         motto: '소패왕',
         desc: '강동을 평정하고 수군의 기반을 다진다.',
@@ -988,21 +988,21 @@ export const ERAS = {
         startCities: ['xiangyang', 'jiangling', 'changsha'],
       },
       wei: {
-        name: '조',
+        name: '조조',
         ruler: '조조',
         motto: '천하를 평정한다',
         desc: '중원을 거의 손에 넣고 형주로 남하한다.',
         startCities: ['xuchang', 'luoyang', 'ye', 'chenliu', 'henei', 'wan', 'runan'],
       },
       shu: {
-        name: '유',
+        name: '유비',
         ruler: '유비',
         motto: '와룡을 얻다',
         desc: '제갈량을 맞이하고 형북에서 생사를 건다.',
         startCities: ['xinye', 'jiangxia'],
       },
       wu: {
-        name: '손',
+        name: '손권',
         ruler: '손권',
         motto: '강동을 지킨다',
         desc: '주유·노숙과 함께 수군으로 북군을 맞는다.',
@@ -2022,19 +2022,40 @@ export const AFFINITY = {
   /** 전투: 대장 충성 50 미만이면 전력 감소 */
   combatLoyaltyRef: 50,
   combatLoyaltyPenalty: 0.12,
-  /** 영입·유언비어 */
+  /** 영입·유언비어 (적장은 recruitBaseCost, 재야·포로는 recruitFree*) */
   recruitBaseCost: 700,
+  recruitFreeBaseCost: 200,
   rumorCost: 280,
   rumorLoyaltyMin: 14,
   rumorLoyaltyMax: 26,
   rumorFavorGain: 4,
+  /** 포로: 월간 충성 하락 */
+  captiveStartLoyalty: 48,
+  captiveLoyaltyDecay: 4,
+  captiveLoyaltyMin: 12,
   /** 군주 영입 시 관련 장수 */
   rulerRecruitFavor: 18,
   rulerRecruitChanceBonus: 22,
+  /** 군주가 다른 세력에 편입(포로·멸망)될 때 */
+  rulerAbsorbSelfFavor: 14,
+  rulerAbsorbFavor: 16,
+  rulerAbsorbChanceBonus: 14,
   /** 출병 1부대 병력 */
   troopUnit: 500,
   /** 파견 영입: 왕복이면 거리×2, 편도면 1 */
   recruitDispatchRoundTrip: true,
+};
+
+/** 세력 동맹 */
+export const ALLIANCE = {
+  proposeCost: 450,
+  maxAllies: 2,
+  cooldownMonths: 8,
+  failCooldownMonths: 2,
+  offerExpireMonths: 3,
+  acceptBase: 38,
+  breakFavorPenalty: 12,
+  formFavorBonus: 8,
 };
 
 /** 성주 보너스 (지력+정치→내정/수확/복구, 통솔+정치→모병) */
@@ -2827,6 +2848,7 @@ export function createInitialState(playerFaction, eraId = DEFAULT_ERA) {
       originFaction: faction === 'free' ? null : faction,
       formerFaction: null,
       recruitBonus: 0,
+      captive: false,
     };
   });
 
@@ -2931,5 +2953,8 @@ export function createInitialState(playerFaction, eraId = DEFAULT_ERA) {
     missions: [],
     missionSeq: 0,
     emergedEras: [era.id],
+    alliances: [],
+    allianceOffers: [],
+    allianceCooldown: {},
   };
 }
