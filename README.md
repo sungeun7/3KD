@@ -5,22 +5,10 @@
 
 ## 실행 방법
 
-로컬에서 ES 모듈을 쓰므로 **간단한 서버**로 열어주세요.
-
-```bash
-# Node (권장) — 8080/5500이 막혀 있으면 8765 사용
-npx --yes serve -l 8765 .
-
-# 또는 Python
-python -m http.server 8765
-```
-
-브라우저에서 `http://localhost:8765` 접속
-(스마트폰에서는 같은 Wi-Fi의 PC IP로 접속)
+다른 프로그램 설치 없이 **Windows에서 `index.html` 또는 `플레이.bat`을 더블클릭**하면 됩니다.
+(Edge·Chrome 등 기본 브라우저로 열립니다.)
 
 도시 **40**, 장수 **138** · **서기 184년** 시작 · 나이·사망·시대 이벤트 · 일기토
-
-또는 VS Code / Cursor의 **Live Preview** / **Open with Live Server**로 `index.html`을 열어도 됩니다.
 
 ## 조작
 

@@ -327,6 +327,27 @@ body {
   margin: 0;
 }
 
+.diff-card.is-selected {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 1px rgba(232, 212, 154, 0.45);
+}
+
+.diff-card[data-diff="easy"] .diff-seal {
+  background: #2a4a3c;
+}
+
+.diff-card[data-diff="normal"] .diff-seal {
+  background: #4a3a28;
+}
+
+.diff-card[data-diff="hard"] .diff-seal {
+  background: #5a2418;
+}
+
+.diff-card[data-diff="lunatic"] .diff-seal {
+  background: #3a1010;
+}
+
 .faction-seal {
   flex-shrink: 0;
   width: 48px;
@@ -390,8 +411,9 @@ body {
 }
 
 .turn-label {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   color: var(--gold-bright);
+  line-height: 1.2;
 }
 
 .bar-resources {

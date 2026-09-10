@@ -1,28 +1,5 @@
 /** UI 렌더링 & 상호작용 */
 
-import {
-  CITIES,
-  FACTIONS,
-  ERAS,
-  DEFAULT_ERA,
-  resolveFaction,
-  eraPlayableFactions,
-  LORE,
-  FACTION_STORIES,
-  CREATE_GENERAL,
-  ITEMS,
-  TROOP_CAP,
-  SKILLS,
-  RELATION,
-  AFFINITY,
-  AGE_RULES,
-  GOVERNOR,
-  ALLIANCE,
-} from './data.js';
-import { Game } from './game.js';
-import { SFX } from './audio.js';
-import { portraitHtml, itemIconHtml, generalByName } from './art.js';
-
 function face(g, size = 'md') {
   if (!g) return '';
   try {
@@ -44,6 +21,27 @@ let pendingBattle = null;
 let pendingStories = [];
 let selectedFactionForPrologue = null;
 let selectedEraId = DEFAULT_ERA;
+const DIFF_STORAGE_KEY = 'sk3k-difficulty';
+
+function loadDifficultyId() {
+  try {
+    const v = localStorage.getItem(DIFF_STORAGE_KEY);
+    if (v && DIFFICULTIES[v]) return v;
+  } catch (_) {
+    /* ignore */
+  }
+  return DEFAULT_DIFFICULTY;
+}
+
+function saveDifficultyId(id) {
+  try {
+    localStorage.setItem(DIFF_STORAGE_KEY, id);
+  } catch (_) {
+    /* ignore */
+  }
+}
+
+let selectedDifficultyId = loadDifficultyId();
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -262,14 +260,16 @@ function showPrologue(factionId) {
     opening: [f.desc, f.motto, '난세에서 천하를 통일하라.'],
   };
   const era = ERAS[selectedEraId] || ERAS[DEFAULT_ERA];
+  const diff = getDifficulty(selectedDifficultyId);
   $('#prologue-tag').textContent =
     f.name && f.ruler && f.name !== f.ruler
-      ? `${era.name} · ${f.name} · ${f.ruler}`
-      : `${era.name} · ${f.ruler || f.name}`;
+      ? `${era.name} · ${diff.name} · ${f.name} · ${f.ruler}`
+      : `${era.name} · ${diff.name} · ${f.ruler || f.name}`;
   $('#prologue-tag').style.color = f.color;
   $('#prologue-title').textContent = s.title;
   $('#prologue-text').innerHTML =
     `<p class="hint">${era.year}년 · ${escapeHtml(era.blurb)}</p>` +
+    `<p class="hint">난이도 ${escapeHtml(diff.name)} — ${escapeHtml(diff.blurb)}</p>` +
     s.opening.map((p) => `<p>${p}</p>`).join('');
   showScreen('prologue');
 }
@@ -278,12 +278,13 @@ function beginCampaign() {
   const fid = selectedFactionForPrologue;
   if (!fid) return;
   SFX.start();
-  game.start(fid, selectedEraId);
+  game.start(fid, selectedEraId, selectedDifficultyId);
   renderMap();
   updateHud();
   showScreen('map');
   const f = factionView(fid);
-  toast(`${f.ruler} — ${ERAS[selectedEraId]?.name || ''} 출정!`, { silent: true });
+  const diff = getDifficulty(selectedDifficultyId);
+  toast(`${f.ruler} — ${ERAS[selectedEraId]?.name || ''} · ${diff.name} 출정!`, { silent: true });
 }
 
 /* —— 타이틀 / 시대 / 세력 —— */
@@ -306,6 +307,37 @@ function renderEras() {
     card.addEventListener('click', () => {
       SFX.select();
       selectedEraId = era.id;
+      renderDifficulties();
+      showScreen('difficulty');
+    });
+    list.appendChild(card);
+  });
+}
+
+function renderDifficulties() {
+  const list = $('#difficulty-list');
+  if (!list) return;
+  list.innerHTML = '';
+  DIFFICULTY_ORDER.forEach((id) => {
+    const d = DIFFICULTIES[id];
+    if (!d) return;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `faction-card era-card diff-card${id === selectedDifficultyId ? ' is-selected' : ''}`;
+    card.dataset.diff = d.id;
+    card.setAttribute('aria-pressed', id === selectedDifficultyId ? 'true' : 'false');
+    card.innerHTML = `
+      <span class="faction-seal era-seal diff-seal">${escapeHtml(d.name)}</span>
+      <div>
+        <strong>${escapeHtml(d.tag)}</strong>
+        <em>${id === selectedDifficultyId ? '최근 선택' : '난이도'}</em>
+        <p>${escapeHtml(d.blurb)}</p>
+      </div>
+    `;
+    card.addEventListener('click', () => {
+      SFX.select();
+      selectedDifficultyId = d.id;
+      saveDifficultyId(d.id);
       renderFactions();
       showScreen('faction');
     });
@@ -319,8 +351,9 @@ function renderFactions() {
   const era = ERAS[selectedEraId] || ERAS[DEFAULT_ERA];
   const hint = $('#faction-era-hint');
   const playable = eraPlayableFactions(selectedEraId);
+  const diff = getDifficulty(selectedDifficultyId);
   if (hint) {
-    hint.textContent = `${era.name} (${era.year}년) — 이 시대의 영토·장수 배치로 시작합니다. 선택 가능 군주 ${playable.length}명.`;
+    hint.textContent = `${era.name} (${era.year}년) · ${diff.name} — 이 시대의 영토·장수 배치로 시작합니다. 선택 가능 군주 ${playable.length}명.`;
   }
   playable.forEach((fid) => {
     const f = resolveFaction(fid, selectedEraId);
@@ -503,7 +536,7 @@ function updateHud() {
   $('#hud-faction').textContent = ownerName(s.playerFaction);
   $('#hud-faction').title = livingRulerName(s.playerFaction) || f.name || '';
   $('#hud-faction').style.background = f.color;
-  $('#hud-turn').textContent = game.dateLabel();
+  $('#hud-turn').textContent = `${game.dateLabel()} · ${game.difficulty().name}`;
   $('#hud-gold').textContent = res.gold.toLocaleString();
   $('#hud-food').textContent = res.food.toLocaleString();
   $('#hud-troops').textContent = res.troops.toLocaleString();
@@ -2499,6 +2532,7 @@ function showHelp() {
     '플레이 안내',
     `
     <ul class="help-list">
+      <li>출정 시 <b>시대</b> 다음으로 <b>난이도</b>(입문·보통·난세·패왕)를 고릅니다. 높을수록 적 제후가 강하고 공격적이며, 아군 수입·시작 자원은 줄어듭니다.</li>
       <li>맵의 성을 눌러 내정·출병합니다. 아군 성은 <b>성당 월 1회</b> 내정·징병할 수 있으며, <b>금 없음</b>(회갈색)·<b>활동 완료</b>(어두운 회)로 색이 바뀝니다. 성마다 <b>성주</b>를 임명할 수 있습니다(지력+정치→내정·수확·복구, 통솔+정치→모병).</li>
       <li>농업/상업으로 수입을, 징병으로 병력을 늘리세요.</li>
       <li>성 <b>시장</b>에서 아이템을 사고, <b>아이템</b> 메뉴에서 사용합니다.</li>
@@ -2695,7 +2729,7 @@ function showGameOver(type) {
     openModal(
       '천하통일',
       `<p class="ending">${escapeHtml(livingRulerName(game.state.playerFaction) || f.ruler)}이(가) 대륙을 평정하였다.<br/>${game.dateLabel()}</p>
-       <p class="hint">난세가 끝나고, 새로운 역사가 시작된다.</p>`,
+       <p class="hint">난이도 ${escapeHtml(game.difficulty().name)} · 난세가 끝나고, 새로운 역사가 시작된다.</p>`,
       [
         {
           label: '타이틀로',
@@ -2708,7 +2742,8 @@ function showGameOver(type) {
     SFX.defeat();
     openModal(
       '패망',
-      `<p class="ending">세력이 멸망하였다…<br/>중원은 다른 이의 것이 되었다.</p>`,
+      `<p class="ending">세력이 멸망하였다…<br/>중원은 다른 이의 것이 되었다.</p>
+       <p class="hint">난이도 ${escapeHtml(game.difficulty().name)}</p>`,
       [
         {
           label: '타이틀로',
@@ -2747,8 +2782,9 @@ function endTurn() {
   ]);
 }
 
-export function initUI() {
+function initUI() {
   renderEras();
+  renderDifficulties();
   renderFactions();
   syncMuteUI();
 
@@ -2776,6 +2812,8 @@ export function initUI() {
         renderMap();
         updateHud();
       }
+      if (t === 'difficulty') renderDifficulties();
+      if (t === 'faction') renderFactions();
       showScreen(t);
     });
   });

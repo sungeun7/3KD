@@ -79,7 +79,7 @@ function noiseBurst({ duration = 0.08, gain = 0.05, delay = 0, filterFreq = 1200
   src.stop(t0 + duration + 0.02);
 }
 
-export const SFX = {
+var SFX = {
   unlock() {
     ensureCtx();
   },

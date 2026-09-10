@@ -1,7 +1,5 @@
 /** 장수 초상 · 아이템 도상 (SVG) */
 
-import { FACTIONS, FEMALE_IDS, GENERALS } from './data.js';
-
 function hash(str) {
   let h = 2166136261;
   const s = String(str || '');
@@ -35,13 +33,13 @@ function uid(id) {
   return String(id || 'x').replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
-export function isFemaleArt(g) {
+function isFemaleArt(g) {
   if (g?.gender === 'f') return true;
   if (g?.gender === 'm') return false;
   return FEMALE_IDS.has(g?.id);
 }
 
-export function generalByName(name) {
+function generalByName(name) {
   return GENERALS.find((g) => g.name === name) || null;
 }
 
@@ -279,7 +277,7 @@ function portraitInner(g, look, pid) {
 
 let portraitSeq = 0;
 
-export function portraitSvg(general, opts = {}) {
+function portraitSvg(general, opts = {}) {
   const g = general || { id: 'unknown', name: '?', gender: 'm', war: 50, int: 50 };
   const look = lookFor({ ...g, age: opts.age ?? g.age });
   const pid = `p${uid(g.id)}_${opts.nid || 0}`;
@@ -288,7 +286,7 @@ export function portraitSvg(general, opts = {}) {
   </svg>`;
 }
 
-export function portraitHtml(general, opts = {}) {
+function portraitHtml(general, opts = {}) {
   portraitSeq += 1;
   const size = opts.size || 'md';
   const extra = opts.dead ? ' is-dead' : '';
@@ -345,6 +343,6 @@ const ITEM_DRAW = {
   black_pommel: `<path d="M18 50 L46 14" stroke="#3a3a38" stroke-width="3.4"/><path d="M46 14 L54 10 L50 20 Z" fill="#c4a227"/><rect x="14" y="48" width="12" height="7" fill="#1a1208"/><circle cx="32" cy="32" r="2" fill="#e8d49a"/>`,
 };
 
-export function itemIconHtml(item) {
+function itemIconHtml(item) {
   return `<div class="item-icon" title="${esc(item?.name || '')}">${itemSvg(item)}</div>`;
 }

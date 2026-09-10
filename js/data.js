@@ -1,6 +1,6 @@
 /** 삼국지 · 천하통일 — 게임 데이터 */
 
-export const FACTIONS = {
+var FACTIONS = {
   wei: {
     id: 'wei',
     name: '위',
@@ -76,7 +76,7 @@ export const FACTIONS = {
 };
 
 /** 위·촉·오 외 세력 기본 휘하 (시대 generalFaction에 펼쳐 씀) */
-export const MINOR_OFFICERS = {
+var MINOR_OFFICERS = {
   hejin: ['hejin', 'hemiao', 'wangyun', 'huangfusong', 'zhujun', 'luzhi', 'hetaihou'],
   dongzhuo: [
     'dongzhuo',
@@ -134,7 +134,7 @@ function officerFactionMap(fid) {
  * 시대별 세력 로스터. 있으면 여기에 없는 장수는 재야.
  * (위·촉·오 기본 소속이 초기에 몰리는 것을 막음)
  */
-export const ERA_ROSTERS = {
+var ERA_ROSTERS = {
   yellow_turban: {
     hejin: MINOR_OFFICERS.hejin,
     dongzhuo: [...MINOR_OFFICERS.dongzhuo, 'jiaxu'],
@@ -484,7 +484,7 @@ export const ERA_ROSTERS = {
 };
 
 /** 해당 시대 시작 소속. 로스터가 있으면 미등재는 재야. */
-export function eraStartFaction(era, generalId, fallbackFaction) {
+function eraStartFaction(era, generalId, fallbackFaction) {
   const rosters = ERA_ROSTERS[era?.id];
   if (rosters) {
     for (const [fid, ids] of Object.entries(rosters)) {
@@ -495,7 +495,7 @@ export function eraStartFaction(era, generalId, fallbackFaction) {
   return era?.generalFaction?.[generalId] ?? fallbackFaction;
 }
 
-export function eraRosterIds(era, fid) {
+function eraRosterIds(era, fid) {
   return [...(ERA_ROSTERS[era?.id]?.[fid] || [])];
 }
 
@@ -505,7 +505,7 @@ export function eraRosterIds(era, fid) {
  * factionMods: FACTIONS 위에 덮어씀 (name/ruler/startCities 등)
  * generalFaction / generalCity: 장수 id → 소속·주둔 성
  */
-export const ERAS = {
+var ERAS = {
   yellow_turban: {
     id: 'yellow_turban',
     name: '황건의 난',
@@ -1150,14 +1150,167 @@ export const ERAS = {
   },
 };
 
-export const DEFAULT_ERA = 'three_kingdoms';
+var DEFAULT_ERA = 'three_kingdoms';
 
-export function getEra(eraId) {
+/** 난이도: 시작 자원·수입·AI 기세·전투·영입 */
+var DIFFICULTIES = {
+  easy: {
+    id: 'easy',
+    name: '입문',
+    tag: '난세 초입',
+    blurb: '아군 시작이 넉넉하고, 제후들이 신중히 움직입니다.',
+    playerStartGold: 1.35,
+    playerStartFood: 1.3,
+    playerStartTroops: 1.2,
+    aiStartGold: 0.82,
+    aiStartFood: 0.82,
+    aiStartTroops: 0.85,
+    neutralTroops: 0.8,
+    playerIncome: 1.15,
+    aiIncome: 0.85,
+    playerUpkeep: 0.88,
+    aiUpkeep: 1.12,
+    playerConscript: 1.15,
+    aiDevelopChance: 0.22,
+    aiConscriptChance: 0.3,
+    aiConscriptMult: 0.7,
+    aiTroopCap: 9000,
+    aiDevelopGold: 1500,
+    aiConscriptGold: 1000,
+    aiAttackMinTroops: 5500,
+    aiAttackCautious: 1.2,
+    aiAttackSkipChance: 0.7,
+    aiAttackSend: 0.45,
+    playerBattle: 1.12,
+    aiBattle: 0.88,
+    recruitChance: 12,
+    recruitCost: 0.8,
+    allianceAccept: 14,
+    aiAllianceOffer: 1.4,
+    aiAiAlliance: 0.55,
+  },
+  normal: {
+    id: 'normal',
+    name: '보통',
+    tag: '군웅할거',
+    blurb: '기본 난이도입니다. 제후들이 세력을 다툽니다.',
+    playerStartGold: 1,
+    playerStartFood: 1,
+    playerStartTroops: 1,
+    aiStartGold: 1,
+    aiStartFood: 1,
+    aiStartTroops: 1,
+    neutralTroops: 1,
+    playerIncome: 1,
+    aiIncome: 1,
+    playerUpkeep: 1,
+    aiUpkeep: 1,
+    playerConscript: 1,
+    aiDevelopChance: 0.4,
+    aiConscriptChance: 0.5,
+    aiConscriptMult: 1,
+    aiTroopCap: 12000,
+    aiDevelopGold: 1200,
+    aiConscriptGold: 800,
+    aiAttackMinTroops: 4000,
+    aiAttackCautious: 0.9,
+    aiAttackSkipChance: 0.5,
+    aiAttackSend: 0.55,
+    playerBattle: 1,
+    aiBattle: 1,
+    recruitChance: 0,
+    recruitCost: 1,
+    allianceAccept: 0,
+    aiAllianceOffer: 1,
+    aiAiAlliance: 1,
+  },
+  hard: {
+    id: 'hard',
+    name: '난세',
+    tag: '천하쟁패',
+    blurb: '적 제후가 더 적극적으로 확장하고, 아군 여유는 줄어듭니다.',
+    playerStartGold: 0.85,
+    playerStartFood: 0.85,
+    playerStartTroops: 0.9,
+    aiStartGold: 1.2,
+    aiStartFood: 1.18,
+    aiStartTroops: 1.18,
+    neutralTroops: 1.15,
+    playerIncome: 0.9,
+    aiIncome: 1.15,
+    playerUpkeep: 1.08,
+    aiUpkeep: 0.9,
+    playerConscript: 0.92,
+    aiDevelopChance: 0.55,
+    aiConscriptChance: 0.65,
+    aiConscriptMult: 1.25,
+    aiTroopCap: 16000,
+    aiDevelopGold: 900,
+    aiConscriptGold: 550,
+    aiAttackMinTroops: 3200,
+    aiAttackCautious: 0.75,
+    aiAttackSkipChance: 0.28,
+    aiAttackSend: 0.62,
+    playerBattle: 0.94,
+    aiBattle: 1.12,
+    recruitChance: -6,
+    recruitCost: 1.15,
+    allianceAccept: -8,
+    aiAllianceOffer: 0.7,
+    aiAiAlliance: 1.6,
+  },
+  lunatic: {
+    id: 'lunatic',
+    name: '패왕',
+    tag: '패자의 길',
+    blurb: '제후들이 강하고 공격적입니다. 한 번의 실수도 치명적입니다.',
+    playerStartGold: 0.72,
+    playerStartFood: 0.75,
+    playerStartTroops: 0.82,
+    aiStartGold: 1.4,
+    aiStartFood: 1.35,
+    aiStartTroops: 1.38,
+    neutralTroops: 1.3,
+    playerIncome: 0.82,
+    aiIncome: 1.28,
+    playerUpkeep: 1.15,
+    aiUpkeep: 0.82,
+    playerConscript: 0.85,
+    aiDevelopChance: 0.72,
+    aiConscriptChance: 0.8,
+    aiConscriptMult: 1.45,
+    aiTroopCap: 22000,
+    aiDevelopGold: 700,
+    aiConscriptGold: 400,
+    aiAttackMinTroops: 2500,
+    aiAttackCautious: 0.6,
+    aiAttackSkipChance: 0.15,
+    aiAttackSend: 0.68,
+    playerBattle: 0.88,
+    aiBattle: 1.22,
+    recruitChance: -12,
+    recruitCost: 1.28,
+    allianceAccept: -14,
+    aiAllianceOffer: 0.4,
+    aiAiAlliance: 2.2,
+  },
+};
+
+var DEFAULT_DIFFICULTY = 'normal';
+var DIFFICULTY_ORDER = ['easy', 'normal', 'hard', 'lunatic'];
+
+function getDifficulty(id) {
+  const base = DIFFICULTIES.normal;
+  const pick = DIFFICULTIES[id] || base;
+  return { ...base, ...pick };
+}
+
+function getEra(eraId) {
   return ERAS[eraId] || ERAS[DEFAULT_ERA];
 }
 
 /** 시대가 반영된 세력 정보 */
-export function resolveFaction(factionId, eraId = DEFAULT_ERA) {
+function resolveFaction(factionId, eraId = DEFAULT_ERA) {
   const base = FACTIONS[factionId];
   if (!base) return null;
   const mod = getEra(eraId).factionMods?.[factionId] || {};
@@ -1165,7 +1318,7 @@ export function resolveFaction(factionId, eraId = DEFAULT_ERA) {
 }
 
 /** 해당 시대에 군주로 고를 수 있는 세력 id 목록 */
-export function eraPlayableFactions(eraId = DEFAULT_ERA) {
+function eraPlayableFactions(eraId = DEFAULT_ERA) {
   const era = getEra(eraId);
   if (era.playable?.length) {
     return era.playable.filter((fid) => {
@@ -1176,7 +1329,7 @@ export function eraPlayableFactions(eraId = DEFAULT_ERA) {
   return Object.keys(FACTIONS).filter((fid) => (resolveFaction(fid, eraId).startCities || []).length > 0);
 }
 
-export const CITIES = {
+var CITIES = {
   // 북방
   ye: { id: 'ye', name: '업', x: 200, y: 72, neighbors: ['luoyang', 'jinyang', 'beiping', 'nanpi', 'henei', 'xuchang'], farm: 72, commerce: 68, defense: 62 },
   beiping: { id: 'beiping', name: '북평', x: 255, y: 48, neighbors: ['ye', 'xiangping', 'nanpi'], farm: 45, commerce: 42, defense: 55 },
@@ -1225,7 +1378,7 @@ export const CITIES = {
 };
 
 /** 장수: lea(통솔) war(무력) int(지력) pol(정치) cha(매력) */
-export const GENERALS = [
+var GENERALS = [
   // —— 위 ——
   { id: 'caocao', name: '조조', faction: 'wei', lea: 96, war: 72, int: 96, pol: 94, cha: 92, city: 'xuchang' },
   { id: 'xiahoudun', name: '하후돈', faction: 'wei', lea: 88, war: 90, int: 60, pol: 45, cha: 70, city: 'xuchang' },
@@ -1454,10 +1607,10 @@ export const GENERALS = [
   { id: 'liupan', name: '유반', faction: 'liubiao', lea: 80, war: 82, int: 58, pol: 54, cha: 66, city: 'changsha' },
 ];
 
-export const MONTHS = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
+var MONTHS = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월'];
 
 /** 세계관 · 세력별 서막 · 진행 이벤트 */
-export const LORE = {
+var LORE = {
   prologue: [
     '후한 말, 황건적의 난으로 천하가 흔들렸다.',
     '동탁이 낙양을 농단하고, 제후들은 저마다 깃발을 세웠다.',
@@ -1467,7 +1620,7 @@ export const LORE = {
   ],
 };
 
-export const FACTION_STORIES = {
+var FACTION_STORIES = {
   wei: {
     title: '위 · 난세의 간웅',
     opening: [
@@ -1546,7 +1699,7 @@ export const FACTION_STORIES = {
  * 스토리 이벤트
  * when: { month?, yearOffset?, year?(절대연도), cities?, minCities? }
  */
-export const STORY_EVENTS = [
+var STORY_EVENTS = [
   {
     id: 'yellow_turban_echo',
     title: '황건의 여운',
@@ -1741,7 +1894,7 @@ export const STORY_EVENTS = [
 ];
 
 /** 나이 · 활동 · 사망 */
-export const AGE_RULES = {
+var AGE_RULES = {
   startYear: 184,
   marchMinAge: 16,
   retireAge: 68,
@@ -1754,7 +1907,7 @@ export const AGE_RULES = {
  * 수명·활동 연도 (서기).
  * born: 출생, death: 사망(없으면 자연사), activeFrom: 본격 활동(출진 가능 가속)
  */
-export const LIFE = {
+var LIFE = {
   caocao: { born: 155, death: 220 },
   xiahoudun: { born: 156, death: 220 },
   xiahouyuan: { born: 158, death: 219 },
@@ -1939,14 +2092,14 @@ export const LIFE = {
 };
 
 /** id 기반 기본 출생연도 (LIFE 없을 때) */
-export function guessBirthYear(id, startYear = AGE_RULES.startYear) {
+function guessBirthYear(id, startYear = AGE_RULES.startYear) {
   let h = 0;
   for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) | 0;
   const ageAtStart = 24 + (Math.abs(h) % 38);
   return startYear - ageAtStart;
 }
 
-export function resolveLife(generalId) {
+function resolveLife(generalId) {
   const life = LIFE[generalId];
   if (life) {
     return {
@@ -1959,7 +2112,7 @@ export function resolveLife(generalId) {
   return { born, death: null, activeFrom: born + 16 };
 }
 
-export const CREATE_GENERAL = {
+var CREATE_GENERAL = {
   statMin: 20,
   statMax: 100,
   pointBudget: 320,
@@ -1968,7 +2121,7 @@ export const CREATE_GENERAL = {
 };
 
 /** 팀 병력 상한: 대장 통솔 99 = 2만, 부대장(최대 3)·아이템으로 추가 */
-export const TROOP_CAP = {
+var TROOP_CAP = {
   refLea: 99,
   refTroops: 20000,
   viceRefTroops: 5000,
@@ -1979,7 +2132,7 @@ export const TROOP_CAP = {
 };
 
 /** 의형제 · 결혼 · 자손 */
-export const RELATION = {
+var RELATION = {
   brotherhoodCost: 1000,
   marriageCost: 1400,
   maxOathSize: 3,
@@ -2001,7 +2154,7 @@ export const RELATION = {
 };
 
 /** 충성도 · 관심도 */
-export const AFFINITY = {
+var AFFINITY = {
   /** 금 선물 (아이템 없이) */
   giftCost: 350,
   giftLoyalty: 10,
@@ -2047,7 +2200,7 @@ export const AFFINITY = {
 };
 
 /** 세력 동맹 */
-export const ALLIANCE = {
+var ALLIANCE = {
   proposeCost: 450,
   maxAllies: 2,
   cooldownMonths: 8,
@@ -2059,7 +2212,7 @@ export const ALLIANCE = {
 };
 
 /** 성주 보너스 (지력+정치→내정/수확/복구, 통솔+정치→모병) */
-export const GOVERNOR = {
+var GOVERNOR = {
   /** 내정·수확·복구: 지력+정치 합계 기준 */
   civilBase: 100,
   civilScale: 0.0035,
@@ -2069,13 +2222,13 @@ export const GOVERNOR = {
 };
 
 /** 장수·병력 이동 (도로 거리 = 개월) */
-export const TRAVEL = {
+var TRAVEL = {
   /** 인접 성 1칸당 소요 개월 */
   monthsPerHop: 1,
 };
 
 /** 여성 장수 (결혼 성별 판정) */
-export const FEMALE_IDS = new Set([
+var FEMALE_IDS = new Set([
   'zhangchunhua',
   'bianshi',
   'guohuanghou',
@@ -2107,7 +2260,7 @@ export const FEMALE_IDS = new Set([
 ]);
 
 /** 기존 장수 족보: childId → 부모 */
-export const GENEALOGY = {
+var GENEALOGY = {
   caopi: { father: 'caocao', mother: 'bianshi' },
   caorui: { father: 'caopi', mother: 'zhenji' },
   caozhi: { father: 'caocao', mother: 'bianshi' },
@@ -2149,7 +2302,7 @@ export const GENEALOGY = {
  * 역사 부부 → 아직 명단에 없는 자손(출산으로 등장).
  * 키는 부모 id를 정렬해 'a|b' 형식.
  */
-export const HISTORICAL_BIRTHS = {
+var HISTORICAL_BIRTHS = {
   'bianshi|caocao': [],
   'caopi|zhenji': [
     { id: 'caorui', name: '조예', gender: 'm', lea: 72, war: 48, int: 84, pol: 90, cha: 78 },
@@ -2175,20 +2328,20 @@ export const HISTORICAL_BIRTHS = {
 };
 
 /** 임의 자손 이름용 돌림자 */
-export const CHILD_NAME_PARTS = {
+var CHILD_NAME_PARTS = {
   m: ['언', '절', '명', '덕', '문', '무', '량', '평', '흥', '익', '연', '통', '강', '호', '영', '건'],
   f: ['영', '희', '선', '향', '란', '옥', '아', '혜', '원', '정', '화', '연', '월', '청'],
 };
 
 /** 시작 의형제 (같은 세력이면 결의 유지) */
-export const START_BROTHERHOODS = [
+var START_BROTHERHOODS = [
   ['liubei', 'guanyu', 'zhangfei'],
   ['sunce', 'zhouyu'],
   ['caocao', 'xiahoudun', 'xiahouyuan'],
 ];
 
 /** 시작 부부 */
-export const START_MARRIAGES = [
+var START_MARRIAGES = [
   ['sunce', 'daqiao'],
   ['zhouyu', 'xiaoqiao'],
   ['lvbu', 'diaochan'],
@@ -2205,7 +2358,7 @@ export const START_MARRIAGES = [
 ];
 
 /** 전투 특별 스킬 */
-export const SKILLS = {
+var SKILLS = {
   fire_attack: {
     id: 'fire_attack',
     name: '화공',
@@ -2270,7 +2423,7 @@ export const SKILLS = {
 };
 
 /** 장수별 기본 스킬 */
-export const GENERAL_SKILLS = {
+var GENERAL_SKILLS = {
   zhugeliang: ['fire_attack', 'water_strategy'],
   pangtong: ['fire_attack'],
   zhouyu: ['fire_attack', 'water_strategy'],
@@ -2335,7 +2488,7 @@ export const GENERAL_SKILLS = {
 };
 
 /** 시작 시 장착된 전용 무기 */
-export const GENERAL_START_WEAPON = {
+var GENERAL_START_WEAPON = {
   guanyu: 'green_dragon',
   zhangfei: 'serpent_spear',
   lvbu: 'sky_halberd',
@@ -2349,7 +2502,7 @@ export const GENERAL_START_WEAPON = {
 };
 
 /** 아이템 도감 */
-export const ITEMS = {
+var ITEMS = {
   gold_bag: {
     id: 'gold_bag',
     name: '금낭',
@@ -2700,7 +2853,7 @@ export const ITEMS = {
 };
 
 /** 시장에서 항상 파는 일반 품목 */
-export const SHOP_COMMON = [
+var SHOP_COMMON = [
   'gold_bag',
   'grain_sack',
   'draft_order',
@@ -2723,7 +2876,7 @@ export const SHOP_COMMON = [
 ];
 
 /** 점령 시 전리품 후보 */
-export const LOOT_POOL = [
+var LOOT_POOL = [
   'gold_bag',
   'grain_sack',
   'draft_order',
@@ -2755,8 +2908,9 @@ export const LOOT_POOL = [
   'black_pommel',
 ];
 
-export function createInitialState(playerFaction, eraId = DEFAULT_ERA) {
+function createInitialState(playerFaction, eraId = DEFAULT_ERA, difficultyId = DEFAULT_DIFFICULTY) {
   const era = getEra(eraId);
+  const diff = getDifficulty(difficultyId);
   const startYear = era.year;
   const startMonth = era.month ?? 0;
   const factionOf = (fid) => resolveFaction(fid, era.id);
@@ -2924,9 +3078,26 @@ export function createInitialState(playerFaction, eraId = DEFAULT_ERA) {
   });
 
   const pf = factionOf(playerFaction);
+  const scaleRes = (n, m) => Math.max(0, Math.round(Number(n) * m));
+  Object.values(cityState).forEach((cs) => {
+    const owner = cs.owner;
+    if (owner === playerFaction) {
+      cs.gold = scaleRes(cs.gold, diff.playerStartGold);
+      cs.food = scaleRes(cs.food, diff.playerStartFood);
+      cs.troops = scaleRes(cs.troops, diff.playerStartTroops);
+    } else if (owner && FACTIONS[owner]) {
+      cs.gold = scaleRes(cs.gold, diff.aiStartGold);
+      cs.food = scaleRes(cs.food, diff.aiStartFood);
+      cs.troops = scaleRes(cs.troops, diff.aiStartTroops);
+    } else {
+      cs.troops = scaleRes(cs.troops, diff.neutralTroops);
+    }
+  });
+
   return {
     playerFaction,
     eraId: era.id,
+    difficultyId: diff.id,
     year: startYear,
     month: startMonth,
     startYear,
@@ -2935,7 +3106,7 @@ export function createInitialState(playerFaction, eraId = DEFAULT_ERA) {
     cities: cityState,
     generals,
     selectedCity: null,
-    log: [`[${era.name}] ${pf.ruler}이(가) 천하를 향해 출정하였다.`],
+    log: [`[${era.name} · ${diff.name}] ${pf.ruler}이(가) 천하를 향해 출정하였다.`],
     gameOver: null,
     storySeen: [],
     storyLog: [],

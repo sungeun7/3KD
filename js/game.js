@@ -1,40 +1,19 @@
 /** 게임 로직: 턴, 전투, AI, 행동 */
 
-import {
-  CITIES,
-  FACTIONS,
-  MONTHS,
-  STORY_EVENTS,
-  CREATE_GENERAL,
-  ITEMS,
-  SHOP_COMMON,
-  LOOT_POOL,
-  TROOP_CAP,
-  SKILLS,
-  RELATION,
-  AFFINITY,
-  AGE_RULES,
-  HISTORICAL_BIRTHS,
-  CHILD_NAME_PARTS,
-  TRAVEL,
-  ERAS,
-  GOVERNOR,
-  ALLIANCE,
-  resolveFaction,
-  eraRosterIds,
-  createInitialState,
-} from './data.js';
-
-export class Game {
+var Game = class Game {
   constructor() {
     this.state = null;
   }
 
-  start(factionId, eraId = 'three_kingdoms') {
-    this.state = createInitialState(factionId, eraId);
+  start(factionId, eraId = 'three_kingdoms', difficultyId = 'normal') {
+    this.state = createInitialState(factionId, eraId, difficultyId);
     this.refreshShopRare();
     Object.keys(FACTIONS).forEach((fid) => this.autoAssignGovernors(fid));
     return this.state;
+  }
+
+  difficulty() {
+    return getDifficulty(this.state?.difficultyId);
   }
 
   factionInfo(fid = null) {
@@ -765,7 +744,7 @@ export class Game {
     const myN = this.playerCities().length;
     const theirN = this.factionCities(targetFid).length;
     const total = Object.keys(this.state.cities).length || 1;
-    let chance = ALLIANCE.acceptBase + (cha - 55) * 0.45;
+    let chance = ALLIANCE.acceptBase + (cha - 55) * 0.45 + (this.difficulty().allianceAccept || 0);
     if (this.factionsNeighbor(player, targetFid)) chance += 14;
     if (theirN < myN) chance += 8;
     if (theirN > myN * 1.5) chance -= 12;
@@ -934,6 +913,7 @@ export class Game {
     if (neighbor && myN <= pN) p = 0.16;
     if (pN >= 10 && neighbor) p = 0.2;
     if (myN >= pN * 2) p *= 0.35;
+    p *= this.difficulty().aiAllianceOffer || 1;
     if (Math.random() > p) return null;
 
     this.ensureDiplomacy();
@@ -962,7 +942,7 @@ export class Game {
         this.factionsNeighbor(fid, other)
     );
     if (!candidates.length) return null;
-    const p = pN >= 8 ? 0.12 : 0.045;
+    const p = (pN >= 8 ? 0.12 : 0.045) * (this.difficulty().aiAiAlliance || 1);
     if (Math.random() > p) return null;
     const other = candidates[Math.floor(Math.random() * candidates.length)];
     this.formAlliance(fid, other);
@@ -1938,7 +1918,7 @@ export class Game {
           : 40;
     const fx = this.governorEffects(cityId);
     const base = 800 + Math.floor(lea * 12) + Math.floor(Math.random() * 400);
-    const gained = Math.max(100, Math.floor(base * fx.conscript));
+    const gained = Math.max(100, Math.floor(base * fx.conscript * this.difficulty().playerConscript));
     c.gold -= costGold;
     c.food -= costFood;
     c.troops += gained;
@@ -2085,21 +2065,17 @@ export class Game {
 
   recruitCost(g) {
     const isFree = g.faction === 'free' || g.faction === 'neutral' || !FACTIONS[g.faction];
-    if (isFree) {
-      return (
-        AFFINITY.recruitFreeBaseCost +
+    const raw = isFree
+      ? AFFINITY.recruitFreeBaseCost +
         g.war * 3 +
         g.int * 2 +
         Math.floor((g.loyalty || 50) * 1.2)
-      );
-    }
-    return (
-      AFFINITY.recruitBaseCost +
-      g.war * 8 +
-      g.int * 5 +
-      400 +
-      Math.floor((g.loyalty || 50) * 6)
-    );
+      : AFFINITY.recruitBaseCost +
+        g.war * 8 +
+        g.int * 5 +
+        400 +
+        Math.floor((g.loyalty || 50) * 6);
+    return Math.max(50, Math.round(raw * this.difficulty().recruitCost));
   }
 
   calcRecruitChance(g, cha) {
@@ -2119,6 +2095,7 @@ export class Game {
       chance -= 10;
       chance -= Math.max(0, (g.cha || 50) - 60) * 0.2;
     }
+    chance += this.difficulty().recruitChance || 0;
     return Math.max(5, Math.min(92, Math.round(chance)));
   }
 
@@ -3097,15 +3074,19 @@ export class Game {
 
   /** 월말 수입·소모 */
   processIncome(factionId) {
+    const d = this.difficulty();
+    const isPlayer = factionId === this.state.playerFaction;
+    const incomeMult = isPlayer ? d.playerIncome : d.aiIncome;
+    const upkeepMult = isPlayer ? d.playerUpkeep : d.aiUpkeep;
     this.factionCities(factionId).forEach((id) => {
       const c = this.state.cities[id];
       const gens = this.generalsInCity(id).filter((g) => g.faction === factionId);
       const pol = gens.length ? Math.max(...gens.map((g) => g.pol)) : 40;
       const fx = this.governorEffects(id);
-      const goldGain = Math.floor(c.commerce * 12 * (0.8 + pol / 200) * fx.harvest);
-      const foodGain = Math.floor(c.farm * 18 * (0.8 + pol / 200) * fx.harvest);
-      const foodUse = Math.floor(c.troops * 0.08);
-      const goldUse = Math.floor(c.troops * 0.02) + gens.length * 20;
+      const goldGain = Math.floor(c.commerce * 12 * (0.8 + pol / 200) * fx.harvest * incomeMult);
+      const foodGain = Math.floor(c.farm * 18 * (0.8 + pol / 200) * fx.harvest * incomeMult);
+      const foodUse = Math.floor(c.troops * 0.08 * upkeepMult);
+      const goldUse = Math.floor(c.troops * 0.02 * upkeepMult) + Math.floor(gens.length * 20 * upkeepMult);
       c.gold += goldGain - goldUse;
       c.food += foodGain - foodUse;
       if (c.food < 0) {
@@ -3123,6 +3104,7 @@ export class Game {
   /** AI 턴 */
   runAI() {
     const reports = [];
+    const d = this.difficulty();
     Object.keys(FACTIONS).forEach((fid) => {
       if (fid === this.state.playerFaction) return;
       this.processIncome(fid);
@@ -3133,18 +3115,25 @@ export class Game {
       cities.forEach((cid) => {
         const c = this.state.cities[cid];
         // 개발/징병
-        if (c.gold > 1200 && Math.random() < 0.4) {
+        if (c.gold > d.aiDevelopGold && Math.random() < d.aiDevelopChance) {
           const fx = this.governorEffects(cid);
           const gain = Math.max(1, Math.round(3 * fx.develop));
           if (c.commerce < c.farm) c.commerce = Math.min(100, c.commerce + gain);
           else c.farm = Math.min(100, c.farm + gain);
           c.gold -= 400;
         }
-        if (c.gold > 800 && c.food > 1000 && c.troops < 12000 && Math.random() < 0.5) {
+        if (
+          c.gold > d.aiConscriptGold &&
+          c.food > 1000 &&
+          c.troops < d.aiTroopCap &&
+          Math.random() < d.aiConscriptChance
+        ) {
           const fx = this.governorEffects(cid);
           c.gold -= 300;
           c.food -= 500;
-          c.troops += Math.floor((1000 + Math.floor(Math.random() * 800)) * fx.conscript);
+          c.troops += Math.floor(
+            (1000 + Math.floor(Math.random() * 800)) * fx.conscript * d.aiConscriptMult
+          );
         }
       });
 
@@ -3162,23 +3151,27 @@ export class Game {
         if (this.areAllied(fid, owner)) return false;
         return true;
       });
-      if (!targets.length || from.troops < 4000) return;
+      if (!targets.length || from.troops < d.aiAttackMinTroops) return;
 
       const target = targets.sort(
         (a, b) => this.state.cities[a].troops - this.state.cities[b].troops
       )[0];
       const to = this.state.cities[target];
-      if (from.troops <= to.troops * 0.9 && Math.random() < 0.5) return;
+      if (from.troops <= to.troops * d.aiAttackCautious && Math.random() < d.aiAttackSkipChance) return;
 
-      const send = Math.floor(from.troops * 0.55);
+      const send = Math.floor(from.troops * d.aiAttackSend);
       if (from.troops - send < 800) return;
 
       const gens = this.generalsInCity(base).filter((g) => g.faction === fid && this.isActive(g));
       const sendGens = gens.slice(0, Math.min(2, gens.length)).map((g) => g.id);
 
-      const atkPower = this.calcPower(send, sendGens.map((id) => this.getGeneral(id)), false);
+      let atkPower = this.calcPower(send, sendGens.map((id) => this.getGeneral(id)), false);
       const defGens = this.generalsInCity(target);
-      const defPower = this.calcPower(to.troops, defGens, true) * (1 + to.defense / 200);
+      let defPower = this.calcPower(to.troops, defGens, true) * (1 + to.defense / 200);
+      if (to.owner === this.state.playerFaction) {
+        atkPower *= d.aiBattle;
+        defPower *= d.playerBattle;
+      }
       const ratio = atkPower / (defPower + 1);
 
       from.troops -= send;
@@ -3462,6 +3455,9 @@ export class Game {
     const def = defTeams.map((t) => ({ ...t, troops: t.troops }));
     const atkStart = atk.reduce((s, t) => s + t.troops, 0);
     const defStart = def.reduce((s, t) => s + t.troops, 0);
+    const diff = this.difficulty();
+    const atkMult = diff.playerBattle;
+    const defMult = diff.aiBattle;
 
     log.push(`${fromName} → ${toName} 공성전 개시!`);
     atk.forEach((t) => {
@@ -3510,9 +3506,9 @@ export class Game {
         const target = scored[0];
         const skill = this.tryTeamSkills(aTeam, 'attack', { aspect: target.aspect });
         skill.events?.forEach((e) => skillEvents.push({ ...e, side: 'atk' }));
-        const aPow = this.teamPower(aTeam, buffMult) * (0.9 + Math.random() * 0.2);
+        const aPow = this.teamPower(aTeam, buffMult) * atkMult * (0.9 + Math.random() * 0.2);
         const dPow =
-          this.teamPower(target.dTeam) * (1 + defense / 260) * (0.9 + Math.random() * 0.2);
+          this.teamPower(target.dTeam) * defMult * (1 + defense / 260) * (0.9 + Math.random() * 0.2);
         let dmg = Math.floor(
           (aPow / (dPow + 1)) * aTeam.troops * 0.11 * target.mult * skill.dmgMult
         );
@@ -3545,8 +3541,8 @@ export class Game {
         const skillMult = Math.max(skillDef.dmgMult, skillAtk.dmgMult);
         const skillLines = [...skillDef.lines, ...skillAtk.lines];
         const dPow =
-          this.teamPower(dTeam) * (1 + defense / 240) * (0.9 + Math.random() * 0.2);
-        const aPow = this.teamPower(target.aTeam, buffMult) * (0.9 + Math.random() * 0.2);
+          this.teamPower(dTeam) * defMult * (1 + defense / 240) * (0.9 + Math.random() * 0.2);
+        const aPow = this.teamPower(target.aTeam, buffMult) * atkMult * (0.9 + Math.random() * 0.2);
         let wall = round === 1 ? 1.08 + defense / 280 : 1;
         let dmg = Math.floor(
           (dPow / (aPow + 1)) * dTeam.troops * 0.1 * target.mult * wall * skillMult

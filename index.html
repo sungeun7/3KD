@@ -19,7 +19,7 @@
         <p class="title-era">후한 말 · 군웅할거</p>
         <h1 class="brand">삼국지</h1>
         <p class="title-sub">천하통일</p>
-        <p class="title-desc">시대와 군주를 선택하고 대륙을 평정하라</p>
+        <p class="title-desc">시대·난이도·군주를 선택하고 대륙을 평정하라</p>
         <button type="button" class="btn btn-primary" id="btn-start">출정</button>
         <button type="button" class="btn btn-ghost title-link" id="btn-lore">세계관 이야기</button>
         <button type="button" class="btn btn-ghost title-link" id="btn-mute" aria-pressed="false">소리 끄기</button>
@@ -55,10 +55,20 @@
       <div class="faction-list" id="era-list"></div>
     </section>
 
+    <!-- 난이도 선택 -->
+    <section id="screen-difficulty" class="screen">
+      <header class="screen-header">
+        <button type="button" class="btn-back" data-back="era">←</button>
+        <h2>난이도</h2>
+      </header>
+      <p class="hint era-pick-hint">적 제후의 기세와 아군의 여유를 고르십시오.</p>
+      <div class="faction-list" id="difficulty-list"></div>
+    </section>
+
     <!-- 세력 선택 -->
     <section id="screen-faction" class="screen">
       <header class="screen-header">
-        <button type="button" class="btn-back" data-back="era">←</button>
+        <button type="button" class="btn-back" data-back="difficulty">←</button>
         <h2>군주 선택</h2>
       </header>
       <p class="hint era-pick-hint" id="faction-era-hint"></p>
@@ -181,6 +191,11 @@
     <!-- 토스트 -->
     <div id="toast" class="toast" hidden></div>
   </div>
-  <script type="module" src="js/main.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>
